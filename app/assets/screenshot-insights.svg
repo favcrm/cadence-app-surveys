@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <rect width="800" height="500" rx="12" fill="#18181B"/>
+  <rect x="24" y="24" width="752" height="52" rx="8" fill="#27272A"/>
+  <text x="44" y="55" fill="#F4F4F5" font-family="sans-serif" font-size="18" font-weight="600">Responses &amp; Insights · Distribution &amp; Synthesis</text>
+  <rect x="24" y="92" width="366" height="210" rx="8" fill="#27272A"/>
+  <text x="44" y="122" fill="#F4F4F5" font-family="sans-serif" font-size="14" font-weight="600">Question Score Distribution</text>
+  <text x="44" y="156" fill="#D4D4D8" font-family="sans-serif" font-size="12">5 stars</text>
+  <rect x="120" y="146" width="210" height="10" rx="5" fill="#4ADE80"/>
+  <text x="342" y="156" fill="#E4E4E7" font-family="monospace" font-size="12">54%</text>
+  <text x="44" y="192" fill="#D4D4D8" font-family="sans-serif" font-size="12">4 stars</text>
+  <rect x="120" y="182" width="112" height="10" rx="5" fill="#4ADE80"/>
+  <text x="342" y="192" fill="#E4E4E7" font-family="monospace" font-size="12">28%</text>
+  <text x="44" y="228" fill="#D4D4D8" font-family="sans-serif" font-size="12">3 stars</text>
+  <rect x="120" y="218" width="48" height="10" rx="5" fill="#60A5FA"/>
+  <text x="342" y="228" fill="#E4E4E7" font-family="monospace" font-size="12">11%</text>
+  <text x="44" y="264" fill="#D4D4D8" font-family="sans-serif" font-size="12">1-2 stars</text>
+  <rect x="120" y="254" width="30" height="10" rx="5" fill="#FBBF24"/>
+  <text x="342" y="264" fill="#E4E4E7" font-family="monospace" font-size="12">7%</text>
+  <rect x="410" y="92" width="366" height="210" rx="8" fill="#27272A"/>
+  <text x="430" y="122" fill="#F4F4F5" font-family="sans-serif" font-size="14" font-weight="600">Agent Research Synthesis</text>
+  <rect x="430" y="140" width="326" height="62" rx="6" fill="#18181B"/>
+  <text x="444" y="164" fill="#F4F4F5" font-family="sans-serif" font-size="12" font-weight="600">Evening waitlist demand (19 mentions)</text>
+  <text x="444" y="186" fill="#A1A1AA" font-family="sans-serif" font-size="11">Add 19:00-21:00 court waitlist alerts.</text>
+  <rect x="430" y="214" width="326" height="62" rx="6" fill="#18181B"/>
+  <text x="444" y="238" fill="#F4F4F5" font-family="sans-serif" font-size="12" font-weight="600">Rental paddle signage (4 / 6 detractors)</text>
+  <text x="444" y="260" fill="#A1A1AA" font-family="sans-serif" font-size="11">Low-score alerts routed for quick ops fix.</text>
+  <rect x="24" y="320" width="752" height="156" rx="8" fill="#27272A"/>
+  <text x="44" y="352" fill="#F4F4F5" font-family="sans-serif" font-size="14" font-weight="600">Submitted Responses (Synced live from FavCRM)</text>
+  <text x="44" y="390" fill="#E4E4E7" font-family="sans-serif" font-size="13">Alvin · 85256482240 · WhatsApp Invite · Score 2/5</text>
+  <text x="44" y="424" fill="#E4E4E7" font-family="sans-serif" font-size="13">Joyce Yu · 85259953943 · Public Link · Score 5/5</text>
+</svg>

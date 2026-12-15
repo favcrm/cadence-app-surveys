@@ -1,0 +1,55 @@
+{
+  "contract": "app-chat/v1",
+  "app": "surveys",
+  "contexts": [
+    {
+      "id": "surveys",
+      "label": "Surveys",
+      "prompts": [
+        "Research competitor pricing or benchmarks first, then draft a 6-question survey in draft status",
+        "Audit active survey drafts for leading questions, double-barreled phrasing, or completion length"
+      ],
+      "record": {
+        "label": "Survey",
+        "prompts": [
+          "Audit this survey's question blocks for bias, missing neutral choices, and conditional logic",
+          "Summarize response rate, distribution breakdown, and open-ended feedback for this survey"
+        ]
+      }
+    },
+    {
+      "id": "insights",
+      "label": "Responses & Insights",
+      "prompts": [
+        "Synthesize recent responses into top 3 customer themes with sample-size caveats",
+        "Flag low-score detractor responses and draft calm follow-up outreach for owner review"
+      ],
+      "record": {
+        "label": "Response",
+        "prompts": [
+          "Review this respondent's answers and prepare a recovery or follow-up message draft",
+          "Check whether this feedback belongs in a Works research memo or retention follow-up"
+        ]
+      }
+    },
+    {
+      "id": "invitations",
+      "label": "Invitations",
+      "prompts": [
+        "Explain which contacts still have pending or opened invitations on this survey",
+        "Stage a tracked survey invitation for a named customer without sending bulk messages"
+      ]
+    },
+    {
+      "id": "automations",
+      "label": "Automations",
+      "prompts": [
+        "Propose a score-based admin alert rule for detractors on survey submission",
+        "Inspect active workflows attached to this survey before making edits"
+      ]
+    }
+  ],
+  "presentation": {
+    "showContext": true
+  }
+}

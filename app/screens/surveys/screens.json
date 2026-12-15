@@ -1,0 +1,143 @@
+{
+  "contract": "app-screens/v2",
+  "app": "surveys",
+  "entry": "client.js",
+  "startup": [
+    "runtime.js",
+    "client.js"
+  ],
+  "assets": [
+    {
+      "name": "runtime.js",
+      "media_type": "text/javascript",
+      "size": 191025,
+      "sha256": "sha256:c6636c0972367019f76fecac1f524d7815040d189a517434d9abe28a499b61d6"
+    },
+    {
+      "name": "client.js",
+      "media_type": "text/javascript",
+      "size": 123144,
+      "sha256": "sha256:e20ab5846f8b4e994d59ad9d6b61c46584185cb11485c9f12f83bb777974de29"
+    },
+    {
+      "name": "surveys.css",
+      "media_type": "text/css",
+      "size": 28685,
+      "sha256": "sha256:7ae0025f5a9c25a4dfac8966fd8178f3cf7fdba9cc7415edaef81a131eadb490"
+    }
+  ],
+  "provenance": {
+    "source_digest": "sha256:035f8c9d346f43092a82d92e7062c34ff4c0dd67ada5f0b62e62c4ac3837ad9d",
+    "sdk_digest": "sha256:fd65c974511e63b3996e9fa7e438fb4e39df5f508d11636116ef150fcc123e35",
+    "toolchain_digest": "sha256:e21cfc8222db408abe6ba5a482520639d9cf4b96481c19aff4b4246af8a65e42"
+  },
+  "host_contract": "screen-records.v1",
+  "may": [
+    "records.call"
+  ],
+  "tools": {},
+  "operations": [
+    "mcp.connections.list",
+    "mcp.connect",
+    "mcp.call",
+    "mcp.write",
+    "screen.route.patch"
+  ],
+  "navigation": {
+    "section_query": "surveys",
+    "default_section": "surveys",
+    "sections": [
+      {
+        "id": "surveys",
+        "label": "Surveys",
+        "i18n": {
+          "zh-TW": {
+            "label": "問卷列表"
+          }
+        }
+      },
+      {
+        "id": "insights",
+        "label": "Responses & Insights",
+        "i18n": {
+          "zh-TW": {
+            "label": "回覆與洞察"
+          }
+        }
+      },
+      {
+        "id": "invitations",
+        "label": "Invitations",
+        "i18n": {
+          "zh-TW": {
+            "label": "邀請追蹤"
+          }
+        }
+      },
+      {
+        "id": "automations",
+        "label": "Automations",
+        "i18n": {
+          "zh-TW": {
+            "label": "自動化規則"
+          }
+        }
+      }
+    ]
+  },
+  "views": [
+    {
+      "id": "survey",
+      "label": {
+        "en": "Survey by id",
+        "zh-TW": "指定問卷"
+      },
+      "section": "surveys",
+      "params": {
+        "id": {
+          "type": "string",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "insights",
+      "label": {
+        "en": "Survey responses & insights",
+        "zh-TW": "問卷回覆與洞察"
+      },
+      "section": "insights",
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "id": "invitations",
+      "label": {
+        "en": "Survey invitations",
+        "zh-TW": "問卷邀請追蹤"
+      },
+      "section": "invitations",
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "id": "automations",
+      "label": {
+        "en": "Survey automations",
+        "zh-TW": "問卷自動化規則"
+      },
+      "section": "automations",
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      }
+    }
+  ]
+}
