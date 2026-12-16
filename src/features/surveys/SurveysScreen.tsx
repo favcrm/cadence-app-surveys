@@ -97,33 +97,54 @@ function Mounted() {
   const [createWorkflowOpen, setCreateWorkflowOpen] = useState(false);
 
   const routeTargetId = snapshot?.route.params?.id ?? snapshot?.route.record_id ?? null;
+  const activeSection = snapshot?.route.section ?? "surveys";
 
-  const loadSurveyDetail = useCallback(
+  const selectedSurveyIdRef = useRef(selectedSurveyId);
+  selectedSurveyIdRef.current = selectedSurveyId;
+  const sectionRef = useRef(activeSection);
+  sectionRef.current = activeSection;
+  const utmFiltersRef = useRef({ utmSource: utmSourceFilter, utmCampaign: utmCampaignFilter });
+  utmFiltersRef.current = { utmSource: utmSourceFilter, utmCampaign: utmCampaignFilter };
+  const requestSeqRef = useRef(0);
+  const lastSectionLoadKeyRef = useRef("");
+
+  const loadSectionData = useCallback(
     async (
       target: ConnectionTarget,
       surveyId: string,
+      targetSection: typeof activeSection,
       filters?: { utmSource?: string; utmCampaign?: string },
     ) => {
-      if (!adapter || !surveyId) return;
+      if (!adapter || !surveyId || targetSection === "surveys") return;
+      const seq = ++requestSeqRef.current;
       const filterArgs = {
         utmSource: filters?.utmSource?.trim() || undefined,
         utmCampaign: filters?.utmCampaign?.trim() || undefined,
       };
       try {
-        const [st, rep, rs, invs, wfs, runs] = await Promise.all([
-          adapter.getSurveyStats(target, surveyId).catch(() => null),
-          adapter.getSurveyReport(target, surveyId, filterArgs).catch(() => null),
-          adapter.listResponses(target, surveyId, { limit: 50, ...filterArgs }).catch(() => []),
-          adapter.listInvitations(target, surveyId, 50).catch(() => []),
-          adapter.listWorkflows(target, surveyId).catch(() => []),
-          adapter.listWorkflowRuns(target, surveyId, 20).catch(() => []),
-        ]);
-        setStats(st);
-        setReport(rep);
-        setResponses(rs);
-        setInvitations(invs);
-        setWorkflows(wfs);
-        setWorkflowRuns(runs);
+        if (targetSection === "insights") {
+          const [rep, rs] = await Promise.all([
+            adapter.getSurveyReport(target, surveyId, filterArgs).catch(() => null),
+            adapter.listResponses(target, surveyId, { limit: 50, ...filterArgs }).catch(() => []),
+          ]);
+          const st = rep === null ? await adapter.getSurveyStats(target, surveyId).catch(() => null) : null;
+          if (seq !== requestSeqRef.current) return;
+          setReport(rep);
+          setStats(st);
+          setResponses(rs);
+        } else if (targetSection === "invitations") {
+          const invs = await adapter.listInvitations(target, surveyId, 50).catch(() => []);
+          if (seq !== requestSeqRef.current) return;
+          setInvitations(invs);
+        } else if (targetSection === "automations") {
+          const [wfs, runs] = await Promise.all([
+            adapter.listWorkflows(target, surveyId).catch(() => []),
+            adapter.listWorkflowRuns(target, surveyId, 20).catch(() => []),
+          ]);
+          if (seq !== requestSeqRef.current) return;
+          setWorkflows(wfs);
+          setWorkflowRuns(runs);
+        }
       } catch (err) {
         if (isModuleDisabledError(err)) setModuleDisabled(true);
       }
@@ -149,14 +170,22 @@ function Mounted() {
       };
       const rows = await adapter.listSurveys(target, { limit: 50 });
       setSurveys(rows);
+      const currentSelectedId = selectedSurveyIdRef.current;
       const nextId =
         (routeTargetId && rows.some((s) => s.id === routeTargetId) ? routeTargetId : null) ??
-        (selectedSurveyId && rows.some((s) => s.id === selectedSurveyId) ? selectedSurveyId : null) ??
+        (currentSelectedId && rows.some((s) => s.id === currentSelectedId)
+          ? currentSelectedId
+          : null) ??
         rows[0]?.id ??
         "";
+      selectedSurveyIdRef.current = nextId;
       setSelectedSurveyId(nextId);
+      const targetSection = sectionRef.current;
+      lastSectionLoadKeyRef.current = nextId
+        ? `${target.id}:${target.revision ?? 0}:${nextId}:${targetSection}`
+        : "";
       if (nextId) {
-        await loadSurveyDetail(target, nextId);
+        await loadSectionData(target, nextId, targetSection, utmFiltersRef.current);
       }
     } catch (err) {
       if (isModuleDisabledError(err)) {
@@ -167,12 +196,28 @@ function Mounted() {
     } finally {
       setBusy(false);
     }
-  }, [adapter, loadSurveyDetail, routeTargetId, selectedSurveyId]);
+  }, [adapter, loadSectionData, routeTargetId]);
 
   useEffect(() => {
     if (!adapter) return;
     void refreshAll();
   }, [adapter, refreshAll]);
+
+  const activeConnId = connState?.state === "active" ? connState.connection?.id : null;
+  const activeConnRevision = connState?.state === "active" ? connState.connection?.revision : undefined;
+
+  useEffect(() => {
+    if (!adapter || !activeConnId || !selectedSurveyId || activeSection === "surveys") return;
+    const key = `${activeConnId}:${activeConnRevision ?? 0}:${selectedSurveyId}:${activeSection}`;
+    if (lastSectionLoadKeyRef.current === key) return;
+    lastSectionLoadKeyRef.current = key;
+    void loadSectionData(
+      { id: activeConnId, revision: activeConnRevision },
+      selectedSurveyId,
+      activeSection,
+      utmFiltersRef.current,
+    );
+  }, [activeConnId, activeConnRevision, activeSection, adapter, loadSectionData, selectedSurveyId]);
 
   useEffect(() => {
     if (!routeTargetId || surveys.length === 0) return;
@@ -204,34 +249,23 @@ function Mounted() {
   const selectedSurvey = surveys.find((s) => s.id === selectedSurveyId) ?? surveys[0] ?? null;
 
   const handleSelectSurveyId = async (id: string) => {
+    selectedSurveyIdRef.current = id;
     setSelectedSurveyId(id);
     setLatestToken(null);
     setLatestInviteUrl(null);
     setUtmSourceFilter("");
     setUtmCampaignFilter("");
     if (connTarget && id) {
-      await loadSurveyDetail(connTarget, id);
+      lastSectionLoadKeyRef.current = `${connTarget.id}:${connTarget.revision ?? 0}:${id}:${section}`;
+      await loadSectionData(connTarget, id, section);
     }
   };
 
   const handleChangeFilters = async (next: { utmSource: string; utmCampaign: string }) => {
     setUtmSourceFilter(next.utmSource);
     setUtmCampaignFilter(next.utmCampaign);
-    if (!adapter || !connTarget || !selectedSurvey) return;
-    const filterArgs = {
-      utmSource: next.utmSource.trim() || undefined,
-      utmCampaign: next.utmCampaign.trim() || undefined,
-    };
-    try {
-      const [rep, rs] = await Promise.all([
-        adapter.getSurveyReport(connTarget, selectedSurvey.id, filterArgs).catch(() => null),
-        adapter.listResponses(connTarget, selectedSurvey.id, { limit: 50, ...filterArgs }).catch(() => []),
-      ]);
-      setReport(rep);
-      setResponses(rs);
-    } catch (err) {
-      if (isModuleDisabledError(err)) setModuleDisabled(true);
-    }
+    if (!connTarget || !selectedSurvey) return;
+    await loadSectionData(connTarget, selectedSurvey.id, "insights", next);
   };
 
   const handleConnect = async (writeScopes = false, reconnectId?: string | null) => {
@@ -261,7 +295,7 @@ function Mounted() {
         trigger: wf.trigger,
         graph: wf.graph,
       });
-      await loadSurveyDetail(connTarget, wf.surveyId);
+      await loadSectionData(connTarget, wf.surveyId, "automations");
     } catch (err) {
       setLoadErr(err instanceof Error ? err.message : "Could not update workflow status.");
     } finally {
@@ -411,7 +445,7 @@ function Mounted() {
           onCreated={async ({ token, inviteUrl }) => {
             setLatestToken(token);
             setLatestInviteUrl(inviteUrl ?? null);
-            await loadSurveyDetail(connTarget, selectedSurvey.id);
+            await loadSectionData(connTarget, selectedSurvey.id, "invitations");
           }}
         />
       )}
@@ -423,7 +457,7 @@ function Mounted() {
           surveyId={selectedSurvey.id}
           onClose={() => setCreateWorkflowOpen(false)}
           onCreated={async () => {
-            await loadSurveyDetail(connTarget, selectedSurvey.id);
+            await loadSectionData(connTarget, selectedSurvey.id, "automations");
           }}
         />
       )}

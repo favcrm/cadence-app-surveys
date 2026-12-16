@@ -16,8 +16,8 @@
     {
       "name": "client.js",
       "media_type": "text/javascript",
-      "size": 146980,
-      "sha256": "sha256:5292f5b302485e12f06ace7c35a4df16fc0714d478e9aa8c0887d7b7a5459e4e"
+      "size": 147720,
+      "sha256": "sha256:65983c271a78a765a25dc41689bbb9379469793c7190a9b424394eba5d9d84cf"
     },
     {
       "name": "surveys.css",
@@ -27,7 +27,7 @@
     }
   ],
   "provenance": {
-    "source_digest": "sha256:2b3a1cabedfd975e4508e051340b698ee97874a22c001e2580f1e0689ad9aa1e",
+    "source_digest": "sha256:f494e9139ddb7056715e4915d0e39cf0130299dcd6e5e9cf3dd632e300ad7091",
     "sdk_digest": "sha256:fd65c974511e63b3996e9fa7e438fb4e39df5f508d11636116ef150fcc123e35",
     "toolchain_digest": "sha256:e21cfc8222db408abe6ba5a482520639d9cf4b96481c19aff4b4246af8a65e42"
   },

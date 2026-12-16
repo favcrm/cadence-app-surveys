@@ -1,7 +1,7 @@
 ---
 app: surveys
 title: Surveys & Forms
-version: '0.2.0'
+version: '0.2.1'
 summary: Design customer research questionnaires, track token-based invitations, configure low-score alerts, and synthesize survey feedback — Powered by FavCRM.
 needs:
   connections: []
@@ -26,6 +26,9 @@ listing:
     - file: assets/screenshot-insights.svg
       caption: Responses and insights with score breakdown and drill-down
   changes:
+    - version: '0.2.1'
+      notes:
+        - Scope MCP queries by active section and eliminate duplicate mount refetch for faster Insights loading
     - version: '0.2.0'
       notes:
         - Added Insights analytics report (NPS, average rating, completion rate, all-question breakdowns)
