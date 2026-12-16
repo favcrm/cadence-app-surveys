@@ -5,17 +5,27 @@ import type {
   CreateSurveyInput,
   DistributionBucket,
   McpConnectionSummary,
+  SurveyAttributionMetricRow,
+  SurveyAttributionReport,
+  SurveyAttributionTouch,
+  SurveyCampaignAttributionRow,
   SurveyInvitationItem,
   SurveyInvitationStatus,
   SurveyQuestionBlock,
   SurveyQuestionOption,
+  SurveyQuestionReport,
+  SurveyReport,
+  SurveyReportFilters,
+  SurveyResponseAttribution,
   SurveyResponseItem,
   SurveyResponseStatus,
   SurveyStats,
   SurveyStatus,
   SurveySummary,
+  SurveyUtmParams,
   SurveyVisibilityMode,
   SurveyWorkflowItem,
+  SurveyWorkflowRunItem,
   SurveyWorkflowStatus,
   UpdateSurveyInput,
   UpsertWorkflowInput,
@@ -47,6 +57,26 @@ export function hasSurveysWriteScope(connection: McpConnectionSummary | null): b
   if (!connection || connection.status !== "active") return false;
   const scopes = Array.isArray(connection.oauth_scopes) ? connection.oauth_scopes : [];
   return scopes.includes("surveys:write");
+}
+
+export function buildUtmUrl(baseUrl: string, utm?: SurveyUtmParams | null): string {
+  const base = baseUrl.trim();
+  if (!base || !utm) return base;
+  const pairs: Array<[string, string | null | undefined]> = [
+    ["utm_source", utm.utmSource],
+    ["utm_medium", utm.utmMedium],
+    ["utm_campaign", utm.utmCampaign],
+    ["utm_content", utm.utmContent],
+    ["utm_term", utm.utmTerm],
+  ];
+  const params = new URLSearchParams();
+  for (const [key, val] of pairs) {
+    const trimmed = typeof val === "string" ? val.trim() : "";
+    if (trimmed) params.set(key, trimmed);
+  }
+  const qs = params.toString();
+  if (!qs) return base;
+  return `${base}${base.includes("?") ? "&" : "?"}${qs}`;
 }
 
 export function isModuleDisabledError(err: unknown): boolean {
@@ -178,6 +208,7 @@ function mapSurvey(raw: unknown): SurveySummary | null {
     description: asNullableString(r.description),
     status: normalizeStatus(r.status),
     visibility: normalizeVisibility(r.visibility),
+    publicUrl: asNullableString(r.publicUrl ?? r.public_url),
     blocks: rawBlocks
       .map((b, i) => mapQuestionBlock(b, i))
       .filter((b): b is SurveyQuestionBlock => b !== null),
@@ -189,11 +220,59 @@ function mapSurvey(raw: unknown): SurveySummary | null {
   };
 }
 
+function mapAttributionTouch(raw: unknown): SurveyAttributionTouch | null {
+  const r = asRecord(raw);
+  if (!r) return null;
+  const clickRaw = asRecord(r.clickIds);
+  const clickIds = clickRaw
+    ? {
+        ...(asNullableString(clickRaw.google) ? { google: asString(clickRaw.google) } : {}),
+        ...(asNullableString(clickRaw.meta) ? { meta: asString(clickRaw.meta) } : {}),
+        ...(asNullableString(clickRaw.tiktok) ? { tiktok: asString(clickRaw.tiktok) } : {}),
+      }
+    : undefined;
+  return {
+    utmSource: asNullableString(r.utmSource ?? r.utm_source) ?? undefined,
+    utmMedium: asNullableString(r.utmMedium ?? r.utm_medium) ?? undefined,
+    utmCampaign: asNullableString(r.utmCampaign ?? r.utm_campaign) ?? undefined,
+    utmId: asNullableString(r.utmId ?? r.utm_id) ?? undefined,
+    utmContent: asNullableString(r.utmContent ?? r.utm_content) ?? undefined,
+    utmTerm: asNullableString(r.utmTerm ?? r.utm_term) ?? undefined,
+    utmSourcePlatform: asNullableString(r.utmSourcePlatform ?? r.utm_source_platform) ?? undefined,
+    ...(clickIds && Object.keys(clickIds).length > 0 ? { clickIds } : {}),
+    landingUrl: asNullableString(r.landingUrl ?? r.landing_url) ?? undefined,
+    referrer: asNullableString(r.referrer) ?? undefined,
+    capturedAt: asNullableString(r.capturedAt ?? r.captured_at) ?? undefined,
+    capturedVia: asNullableString(r.capturedVia ?? r.captured_via) ?? undefined,
+  };
+}
+
+function mapResponseAttribution(raw: Record<string, unknown>): SurveyResponseAttribution | null {
+  const meta = asRecord(raw.metadata);
+  const attr = asRecord(raw.attribution ?? meta?.attribution);
+  if (!attr) return null;
+  const placementRaw = asRecord(attr.placement);
+  return {
+    schemaVersion: asNumber(attr.schemaVersion, 1),
+    firstTouch: mapAttributionTouch(attr.firstTouch),
+    submissionTouch: mapAttributionTouch(attr.submissionTouch),
+    sessionId: asNullableString(attr.sessionId) ?? undefined,
+    placement: placementRaw
+      ? {
+          pagePath: asNullableString(placementRaw.pagePath) ?? undefined,
+          form: asNullableString(placementRaw.form) ?? undefined,
+        }
+      : undefined,
+  };
+}
+
 function mapResponse(raw: unknown, fallbackSurveyId: string): SurveyResponseItem | null {
   const r = asRecord(raw);
   const id = asNullableString(r?.id);
   if (!r || !id) return null;
   const meta = asRecord(r.metadata) ?? asRecord(r.attribution);
+  const attribution = mapResponseAttribution(r);
+  const touch = attribution?.firstTouch ?? attribution?.submissionTouch ?? null;
   const answers = asRecord(r.answers) ?? {};
   const scoresRaw = asRecord(r.scores);
   const scores = scoresRaw
@@ -214,10 +293,200 @@ function mapResponse(raw: unknown, fallbackSurveyId: string): SurveyResponseItem
     status,
     answers,
     scores,
-    channel: asNullableString(r.channel ?? meta?.channel ?? r.source),
+    channel: asNullableString(
+      r.channel ?? touch?.utmSource ?? meta?.channel ?? meta?.source ?? r.source,
+    ),
+    attribution,
+    referrer: asNullableString(r.referrer ?? touch?.referrer),
+    timeSpentSeconds:
+      r.timeSpentSeconds !== undefined && r.timeSpentSeconds !== null
+        ? asNumber(r.timeSpentSeconds, 0)
+        : null,
     submittedAt: asString(r.submittedAt ?? r.submitted_at ?? r.createdAt, "")
       .slice(0, 16)
       .replace("T", " "),
+  };
+}
+
+function mapMetricRow(raw: unknown): SurveyAttributionMetricRow | null {
+  const r = asRecord(raw);
+  const key = asNullableString(r?.key);
+  if (!r || !key) return null;
+  return {
+    key,
+    responses: asNumber(r.responses, 0),
+    completed: asNumber(r.completed, 0),
+    completionRate: asNumber(r.completionRate, 0),
+    npsScore: r.npsScore === null || r.npsScore === undefined ? null : asNumber(r.npsScore, 0),
+    averageRating:
+      r.averageRating === null || r.averageRating === undefined ? null : asNumber(r.averageRating, 0),
+  };
+}
+
+function mapCampaignRow(raw: unknown): SurveyCampaignAttributionRow | null {
+  const base = mapMetricRow(raw);
+  const r = asRecord(raw);
+  if (!base || !r) return null;
+  return {
+    ...base,
+    source: asNullableString(r.source),
+    medium: asNullableString(r.medium),
+  };
+}
+
+function mapSurveyReport(raw: Record<string, unknown>): SurveyReport {
+  const metaRaw = asRecord(raw.meta) ?? {};
+  const overviewRaw = asRecord(raw.overview) ?? {};
+  const attrRaw = asRecord(raw.attribution) ?? {};
+  const clickRaw = asRecord(attrRaw.byClickPlatform) ?? {};
+  const questions: SurveyQuestionReport[] = (Array.isArray(raw.questions) ? raw.questions : [])
+    .map((item) => {
+      const q = asRecord(item);
+      if (!q) return null;
+      const dist = (Array.isArray(q.distribution) ? q.distribution : [])
+        .map((d) => {
+          const rec = asRecord(d);
+          if (!rec) return null;
+          return {
+            value: asString(rec.value),
+            label: asString(rec.label, asString(rec.value)),
+            count: asNumber(rec.count, 0),
+            percentage: asNumber(rec.percentage, 0),
+          };
+        })
+        .filter((d): d is SurveyQuestionReport["distribution"][number] => d !== null);
+      const excerpts = (Array.isArray(q.excerpts) ? q.excerpts : [])
+        .map((ex) => {
+          const rec = asRecord(ex);
+          if (!rec) return null;
+          return {
+            responseId: asString(rec.responseId),
+            submittedAt: asString(rec.submittedAt).slice(0, 16).replace("T", " "),
+            text: asString(rec.text),
+          };
+        })
+        .filter((ex): ex is SurveyQuestionReport["excerpts"][number] => ex !== null);
+      return {
+        blockId: asString(q.blockId),
+        type: asString(q.type, "short_text"),
+        label: asString(q.label, asString(q.blockId)),
+        answered: asNumber(q.answered, 0),
+        unanswered: asNumber(q.unanswered, 0),
+        distribution: dist,
+        average: q.average === null || q.average === undefined ? null : asNumber(q.average, 0),
+        median: q.median === null || q.median === undefined ? null : asNumber(q.median, 0),
+        npsScore: q.npsScore === null || q.npsScore === undefined ? null : asNumber(q.npsScore, 0),
+        promoters: q.promoters === null || q.promoters === undefined ? null : asNumber(q.promoters, 0),
+        passives: q.passives === null || q.passives === undefined ? null : asNumber(q.passives, 0),
+        detractors:
+          q.detractors === null || q.detractors === undefined ? null : asNumber(q.detractors, 0),
+        excerpts,
+      };
+    })
+    .filter((q): q is SurveyQuestionReport => q !== null);
+
+  const attribution: SurveyAttributionReport = {
+    trackedResponses: asNumber(attrRaw.trackedResponses, 0),
+    untrackedResponses: asNumber(attrRaw.untrackedResponses, 0),
+    bySource: (Array.isArray(attrRaw.bySource) ? attrRaw.bySource : [])
+      .map(mapMetricRow)
+      .filter((x): x is SurveyAttributionMetricRow => x !== null),
+    byMedium: (Array.isArray(attrRaw.byMedium) ? attrRaw.byMedium : [])
+      .map(mapMetricRow)
+      .filter((x): x is SurveyAttributionMetricRow => x !== null),
+    byCampaign: (Array.isArray(attrRaw.byCampaign) ? attrRaw.byCampaign : [])
+      .map(mapCampaignRow)
+      .filter((x): x is SurveyCampaignAttributionRow => x !== null),
+    byContent: (Array.isArray(attrRaw.byContent) ? attrRaw.byContent : [])
+      .map((item) => {
+        const rec = asRecord(item);
+        const key = asNullableString(rec?.key);
+        return rec && key
+          ? { key, responses: asNumber(rec.responses, 0), completed: asNumber(rec.completed, 0) }
+          : null;
+      })
+      .filter((x): x is { key: string; responses: number; completed: number } => x !== null),
+    byTerm: (Array.isArray(attrRaw.byTerm) ? attrRaw.byTerm : [])
+      .map((item) => {
+        const rec = asRecord(item);
+        const key = asNullableString(rec?.key);
+        return rec && key
+          ? { key, responses: asNumber(rec.responses, 0), completed: asNumber(rec.completed, 0) }
+          : null;
+      })
+      .filter((x): x is { key: string; responses: number; completed: number } => x !== null),
+    byClickPlatform: {
+      google: asNumber(clickRaw.google, 0),
+      meta: asNumber(clickRaw.meta, 0),
+      tiktok: asNumber(clickRaw.tiktok, 0),
+    },
+    byReferrerHost: (Array.isArray(attrRaw.byReferrerHost) ? attrRaw.byReferrerHost : [])
+      .map((item) => {
+        const rec = asRecord(item);
+        const host = asNullableString(rec?.host);
+        return rec && host
+          ? { host, responses: asNumber(rec.responses, 0), completed: asNumber(rec.completed, 0) }
+          : null;
+      })
+      .filter((x): x is { host: string; responses: number; completed: number } => x !== null),
+  };
+
+  return {
+    meta: {
+      totalResponses: asNumber(metaRaw.totalResponses, 0),
+      analyzedResponses: asNumber(metaRaw.analyzedResponses, 0),
+      truncated: metaRaw.truncated === true,
+      filtered: metaRaw.filtered === true,
+      generatedAt: asString(metaRaw.generatedAt, ""),
+    },
+    overview: {
+      completedResponses: asNumber(overviewRaw.completedResponses, 0),
+      partialResponses: asNumber(overviewRaw.partialResponses, 0),
+      completionRate: asNumber(overviewRaw.completionRate, 0),
+      averageTimeSpentSeconds:
+        overviewRaw.averageTimeSpentSeconds === null ||
+        overviewRaw.averageTimeSpentSeconds === undefined
+          ? null
+          : asNumber(overviewRaw.averageTimeSpentSeconds, 0),
+      npsScore:
+        overviewRaw.npsScore === null || overviewRaw.npsScore === undefined
+          ? null
+          : asNumber(overviewRaw.npsScore, 0),
+      averageRating:
+        overviewRaw.averageRating === null || overviewRaw.averageRating === undefined
+          ? null
+          : asNumber(overviewRaw.averageRating, 0),
+      lastResponseAt: asNullableString(overviewRaw.lastResponseAt),
+    },
+    trend: (Array.isArray(raw.trend) ? raw.trend : [])
+      .map((item) => {
+        const rec = asRecord(item);
+        const date = asNullableString(rec?.date);
+        return rec && date
+          ? { date, total: asNumber(rec.total, 0), completed: asNumber(rec.completed, 0) }
+          : null;
+      })
+      .filter((x): x is { date: string; total: number; completed: number } => x !== null),
+    questions,
+    attribution,
+  };
+}
+
+function mapWorkflowRun(raw: unknown, fallbackSurveyId: string): SurveyWorkflowRunItem | null {
+  const r = asRecord(raw);
+  const id = asNullableString(r?.id);
+  if (!r || !id) return null;
+  return {
+    id,
+    workflowId: asString(r.workflowId ?? r.workflow_id),
+    workflowName: asNullableString(r.workflowName ?? r.workflow_name),
+    surveyId: asString(r.surveyId ?? r.survey_id, fallbackSurveyId),
+    responseId: asNullableString(r.responseId ?? r.response_id),
+    status: asString(r.status, "queued"),
+    errorMessage: asNullableString(r.errorMessage ?? r.error_message),
+    startedAt: asNullableString(r.startedAt ?? r.started_at),
+    completedAt: asNullableString(r.completedAt ?? r.completed_at),
+    createdAt: asString(r.createdAt ?? r.created_at, "").slice(0, 16).replace("T", " "),
   };
 }
 
@@ -511,12 +780,57 @@ export function createFavcrmMcpAdapter(call: HostCall) {
     async listResponses(
       conn: ConnectionTarget,
       surveyId: string,
-      limit = 50,
+      limitOrOpts: number | ({ limit?: number } & SurveyReportFilters & { status?: "partial" | "completed" }) = 50,
     ): Promise<SurveyResponseItem[]> {
-      const unwrapped = await runRead(conn, "get_survey_responses", { surveyId, limit });
+      const opts = typeof limitOrOpts === "number" ? { limit: limitOrOpts } : limitOrOpts;
+      const unwrapped = await runRead(conn, "get_survey_responses", {
+        surveyId,
+        limit: opts.limit ?? 50,
+        ...(opts.status ? { status: opts.status } : {}),
+        ...(opts.utmSource?.trim() ? { utmSource: opts.utmSource.trim() } : {}),
+        ...(opts.utmMedium?.trim() ? { utmMedium: opts.utmMedium.trim() } : {}),
+        ...(opts.utmCampaign?.trim() ? { utmCampaign: opts.utmCampaign.trim() } : {}),
+        ...(opts.from ? { from: opts.from } : {}),
+        ...(opts.to ? { to: opts.to } : {}),
+      });
       return extractArray(unwrapped, "responses", "items", "rows")
         .map((item) => mapResponse(item, surveyId))
         .filter((r): r is SurveyResponseItem => r !== null);
+    },
+
+    async getSurveyReport(
+      conn: ConnectionTarget,
+      surveyId: string,
+      filters?: SurveyReportFilters,
+    ): Promise<SurveyReport | null> {
+      try {
+        const unwrapped = await runRead(conn, "get_survey_report", {
+          surveyId,
+          ...(filters?.from ? { from: filters.from } : {}),
+          ...(filters?.to ? { to: filters.to } : {}),
+          ...(filters?.utmSource?.trim() ? { utmSource: filters.utmSource.trim() } : {}),
+          ...(filters?.utmMedium?.trim() ? { utmMedium: filters.utmMedium.trim() } : {}),
+          ...(filters?.utmCampaign?.trim() ? { utmCampaign: filters.utmCampaign.trim() } : {}),
+        });
+        return mapSurveyReport(extractObject(unwrapped));
+      } catch {
+        return null;
+      }
+    },
+
+    async listWorkflowRuns(
+      conn: ConnectionTarget,
+      surveyId: string,
+      limit = 25,
+    ): Promise<SurveyWorkflowRunItem[]> {
+      try {
+        const unwrapped = await runRead(conn, "list_survey_workflow_runs", { surveyId, limit });
+        return extractArray(unwrapped, "runs", "items", "rows")
+          .map((item) => mapWorkflowRun(item, surveyId))
+          .filter((r): r is SurveyWorkflowRunItem => r !== null);
+      } catch {
+        return [];
+      }
     },
 
     async listInvitations(
@@ -595,6 +909,11 @@ export function createFavcrmMcpAdapter(call: HostCall) {
           ...(input.recipientEmail?.trim() ? { recipientEmail: input.recipientEmail.trim() } : {}),
           ...(input.recipientPhone?.trim() ? { recipientPhone: input.recipientPhone.trim() } : {}),
           ...(input.channel ? { channel: input.channel } : {}),
+          ...(input.utmSource?.trim() ? { utmSource: input.utmSource.trim() } : {}),
+          ...(input.utmMedium?.trim() ? { utmMedium: input.utmMedium.trim() } : {}),
+          ...(input.utmCampaign?.trim() ? { utmCampaign: input.utmCampaign.trim() } : {}),
+          ...(input.utmContent?.trim() ? { utmContent: input.utmContent.trim() } : {}),
+          ...(input.utmTerm?.trim() ? { utmTerm: input.utmTerm.trim() } : {}),
           ...(input.expiresAt ? { expiresAt: input.expiresAt } : {}),
         },
         "srv-invite",
@@ -611,6 +930,8 @@ export function createFavcrmMcpAdapter(call: HostCall) {
         channel: input.channel || "link",
         status: "pending",
         token: asNullableString(data.token),
+        inviteUrl: asNullableString(data.inviteUrl ?? data.invite_url),
+        publicUrl: asNullableString(data.publicUrl ?? data.public_url),
         expiresAt: input.expiresAt ?? null,
         createdAt: new Date().toISOString().slice(0, 10),
       };

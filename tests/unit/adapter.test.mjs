@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  buildUtmUrl,
   computeQuestionDistribution,
   createFavcrmMcpAdapter,
   FAVCRM_PUBLIC_MCP_ENDPOINT,
@@ -79,7 +80,16 @@ describe("Surveys & Forms MCP adapter & domain helpers", () => {
 
     const surveys = await adapter.listSurveys(conn);
     expect(surveys.length).toBeGreaterThanOrEqual(4);
+    expect(surveys[0].publicUrl).toBeTruthy();
     expect(filterSurveys(surveys, "vip", "draft").length).toBe(1);
+
+    const taggedUrl = buildUtmUrl("https://portal.favoredapp.co/demo/surveys/csat", {
+      utmSource: "instagram",
+      utmMedium: "paid_social",
+      utmCampaign: "spring_launch",
+    });
+    expect(taggedUrl).toContain("utm_source=instagram");
+    expect(taggedUrl).toContain("utm_campaign=spring_launch");
 
     const csat = await adapter.getSurvey(conn, "srv_csat");
     expect(csat?.blocks.length).toBe(3);
@@ -87,6 +97,23 @@ describe("Surveys & Forms MCP adapter & domain helpers", () => {
 
     const stats = await adapter.getSurveyStats(conn, "srv_csat");
     expect(stats.responses.total).toBe(3);
+
+    const report = await adapter.getSurveyReport(conn, "srv_csat");
+    expect(report).toBeTruthy();
+    expect(report?.meta.totalResponses).toBe(3);
+    expect(report?.overview.averageRating).toBeGreaterThan(3);
+    expect(report?.attribution.trackedResponses).toBeGreaterThanOrEqual(2);
+    expect(report?.attribution.byCampaign.length).toBeGreaterThanOrEqual(1);
+    expect(report?.questions.length).toBe(3);
+
+    const filteredResponses = await adapter.listResponses(conn, "srv_csat", {
+      utmSource: "instagram",
+    });
+    expect(filteredResponses.length).toBe(1);
+    expect(filteredResponses[0].attribution?.firstTouch?.utmCampaign).toBe("spring_court_launch");
+
+    const workflowRuns = await adapter.listWorkflowRuns(conn, "srv_csat", 10);
+    expect(workflowRuns.length).toBeGreaterThanOrEqual(1);
 
     const responses = await adapter.listResponses(conn, "srv_csat");
     const dist = computeQuestionDistribution(csat, responses);
@@ -108,8 +135,13 @@ describe("Surveys & Forms MCP adapter & domain helpers", () => {
       surveyId: created.id,
       recipientName: "Alex",
       channel: "whatsapp",
+      utmSource: "whatsapp",
+      utmMedium: "broadcast",
+      utmCampaign: "vip_q4",
     });
     expect(inv.token).toBeTruthy();
+    expect(inv.inviteUrl).toContain("utm_source=whatsapp");
+    expect(inv.inviteUrl).toContain("utm_campaign=vip_q4");
 
     const wf = await adapter.upsertWorkflow(conn, {
       surveyId: created.id,

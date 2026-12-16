@@ -11,10 +11,12 @@ import {
 import type {
   ConnectionResolution,
   SurveyInvitationItem,
+  SurveyReport,
   SurveyResponseItem,
   SurveyStats,
   SurveySummary,
   SurveyWorkflowItem,
+  SurveyWorkflowRunItem,
 } from "../../domain/types";
 import { SurveysLocaleProvider, useLocale } from "./locale";
 import {
@@ -78,10 +80,15 @@ function Mounted() {
   const [surveys, setSurveys] = useState<SurveySummary[]>([]);
   const [selectedSurveyId, setSelectedSurveyId] = useState<string>("");
   const [stats, setStats] = useState<SurveyStats | null>(null);
+  const [report, setReport] = useState<SurveyReport | null>(null);
   const [responses, setResponses] = useState<SurveyResponseItem[]>([]);
   const [invitations, setInvitations] = useState<SurveyInvitationItem[]>([]);
   const [workflows, setWorkflows] = useState<SurveyWorkflowItem[]>([]);
+  const [workflowRuns, setWorkflowRuns] = useState<SurveyWorkflowRunItem[]>([]);
   const [latestToken, setLatestToken] = useState<string | null>(null);
+  const [latestInviteUrl, setLatestInviteUrl] = useState<string | null>(null);
+  const [utmSourceFilter, setUtmSourceFilter] = useState<string>("");
+  const [utmCampaignFilter, setUtmCampaignFilter] = useState<string>("");
 
   const [detailSurvey, setDetailSurvey] = useState<SurveySummary | null>(null);
   const [detailResponse, setDetailResponse] = useState<SurveyResponseItem | null>(null);
@@ -92,19 +99,31 @@ function Mounted() {
   const routeTargetId = snapshot?.route.params?.id ?? snapshot?.route.record_id ?? null;
 
   const loadSurveyDetail = useCallback(
-    async (target: ConnectionTarget, surveyId: string) => {
+    async (
+      target: ConnectionTarget,
+      surveyId: string,
+      filters?: { utmSource?: string; utmCampaign?: string },
+    ) => {
       if (!adapter || !surveyId) return;
+      const filterArgs = {
+        utmSource: filters?.utmSource?.trim() || undefined,
+        utmCampaign: filters?.utmCampaign?.trim() || undefined,
+      };
       try {
-        const [st, rs, invs, wfs] = await Promise.all([
+        const [st, rep, rs, invs, wfs, runs] = await Promise.all([
           adapter.getSurveyStats(target, surveyId).catch(() => null),
-          adapter.listResponses(target, surveyId, 50).catch(() => []),
+          adapter.getSurveyReport(target, surveyId, filterArgs).catch(() => null),
+          adapter.listResponses(target, surveyId, { limit: 50, ...filterArgs }).catch(() => []),
           adapter.listInvitations(target, surveyId, 50).catch(() => []),
           adapter.listWorkflows(target, surveyId).catch(() => []),
+          adapter.listWorkflowRuns(target, surveyId, 20).catch(() => []),
         ]);
         setStats(st);
+        setReport(rep);
         setResponses(rs);
         setInvitations(invs);
         setWorkflows(wfs);
+        setWorkflowRuns(runs);
       } catch (err) {
         if (isModuleDisabledError(err)) setModuleDisabled(true);
       }
@@ -187,8 +206,31 @@ function Mounted() {
   const handleSelectSurveyId = async (id: string) => {
     setSelectedSurveyId(id);
     setLatestToken(null);
+    setLatestInviteUrl(null);
+    setUtmSourceFilter("");
+    setUtmCampaignFilter("");
     if (connTarget && id) {
       await loadSurveyDetail(connTarget, id);
+    }
+  };
+
+  const handleChangeFilters = async (next: { utmSource: string; utmCampaign: string }) => {
+    setUtmSourceFilter(next.utmSource);
+    setUtmCampaignFilter(next.utmCampaign);
+    if (!adapter || !connTarget || !selectedSurvey) return;
+    const filterArgs = {
+      utmSource: next.utmSource.trim() || undefined,
+      utmCampaign: next.utmCampaign.trim() || undefined,
+    };
+    try {
+      const [rep, rs] = await Promise.all([
+        adapter.getSurveyReport(connTarget, selectedSurvey.id, filterArgs).catch(() => null),
+        adapter.listResponses(connTarget, selectedSurvey.id, { limit: 50, ...filterArgs }).catch(() => []),
+      ]);
+      setReport(rep);
+      setResponses(rs);
+    } catch (err) {
+      if (isModuleDisabledError(err)) setModuleDisabled(true);
     }
   };
 
@@ -261,9 +303,13 @@ function Mounted() {
             surveys={surveys}
             selectedSurvey={selectedSurvey}
             stats={stats}
+            report={report}
             responses={responses}
+            utmSourceFilter={utmSourceFilter}
+            utmCampaignFilter={utmCampaignFilter}
             onSelectSurveyId={(id) => void handleSelectSurveyId(id)}
             onSelectResponse={(r) => setDetailResponse(r)}
+            onChangeFilters={(next) => void handleChangeFilters(next)}
           />
         )}
         {section === "invitations" && (
@@ -272,6 +318,7 @@ function Mounted() {
             selectedSurvey={selectedSurvey}
             invitations={invitations}
             latestToken={latestToken}
+            latestInviteUrl={latestInviteUrl}
             onSelectSurveyId={(id) => void handleSelectSurveyId(id)}
           />
         )}
@@ -280,6 +327,7 @@ function Mounted() {
             surveys={surveys}
             selectedSurvey={selectedSurvey}
             workflows={workflows}
+            workflowRuns={workflowRuns}
             canWrite={canWrite}
             busy={busy}
             onSelectSurveyId={(id) => void handleSelectSurveyId(id)}
@@ -360,8 +408,9 @@ function Mounted() {
           connection={connTarget}
           surveyId={selectedSurvey.id}
           onClose={() => setCreateInviteOpen(false)}
-          onCreated={async (token) => {
+          onCreated={async ({ token, inviteUrl }) => {
             setLatestToken(token);
+            setLatestInviteUrl(inviteUrl ?? null);
             await loadSurveyDetail(connTarget, selectedSurvey.id);
           }}
         />

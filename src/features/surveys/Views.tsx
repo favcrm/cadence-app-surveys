@@ -3,11 +3,13 @@ import { useState } from "react";
 import { computeQuestionDistribution, filterSurveys } from "../../domain/favcrm-mcp-adapter";
 import type {
   SurveyInvitationItem,
+  SurveyReport,
   SurveyResponseItem,
   SurveyStats,
   SurveyStatus,
   SurveySummary,
   SurveyWorkflowItem,
+  SurveyWorkflowRunItem,
 } from "../../domain/types";
 import { useLocale } from "./locale";
 import {
@@ -28,6 +30,15 @@ export function SurveysListView({
   const { t } = useLocale();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | SurveyStatus>("all");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const handleCopyUrl = (id: string, url: string) => {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(url);
+    }
+    setCopiedId(id);
+    setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500);
+  };
 
   const filtered = filterSurveys(surveys, search, statusFilter);
   const publishedCount = surveys.filter((s) => s.status === "published").length;
@@ -109,7 +120,18 @@ export function SurveysListView({
                   >
                     {row.title}
                   </button>
-                  <span className="sv-mono-muted">/{row.slug}</span>
+                  <div className="sv-chips-wrap">
+                    <span className="sv-mono-muted">/{row.slug}</span>
+                    {row.publicUrl && (
+                      <button
+                        type="button"
+                        className="sv-inline-copy"
+                        onClick={() => handleCopyUrl(row.id, row.publicUrl!)}
+                      >
+                        {copiedId === row.id ? t.invitations.copiedInviteUrl : t.surveyDrawer.copyLinkButton}
+                      </button>
+                    )}
+                  </div>
                 </div>
               ),
             },
@@ -182,19 +204,58 @@ export function InsightsView({
   surveys,
   selectedSurvey,
   stats,
+  report,
   responses,
+  utmSourceFilter,
+  utmCampaignFilter,
   onSelectSurveyId,
   onSelectResponse,
+  onChangeFilters,
 }: {
   surveys: SurveySummary[];
   selectedSurvey: SurveySummary | null;
   stats: SurveyStats | null;
+  report: SurveyReport | null;
   responses: SurveyResponseItem[];
+  utmSourceFilter: string;
+  utmCampaignFilter: string;
   onSelectSurveyId: (id: string) => void;
   onSelectResponse: (resp: SurveyResponseItem) => void;
+  onChangeFilters: (next: { utmSource: string; utmCampaign: string }) => void;
 }) {
   const { t } = useLocale();
   const dist = computeQuestionDistribution(selectedSurvey, responses);
+
+  const totalCount = report?.meta.totalResponses ?? stats?.responses.total ?? responses.length;
+  const completedCount =
+    report?.overview.completedResponses ??
+    stats?.responses.completed ??
+    responses.filter((r) => r.status === "completed").length;
+  const completionPct =
+    report?.overview.completionRate !== undefined
+      ? `${Math.round(report.overview.completionRate)}%`
+      : totalCount > 0
+        ? `${Math.round((completedCount / totalCount) * 100)}%`
+        : "—";
+  const npsLabel =
+    report?.overview.npsScore !== null && report?.overview.npsScore !== undefined
+      ? String(report.overview.npsScore)
+      : "—";
+  const avgRatingLabel =
+    report?.overview.averageRating !== null && report?.overview.averageRating !== undefined
+      ? `${report.overview.averageRating.toFixed(1)}★`
+      : "—";
+  const avgTimeLabel =
+    report?.overview.averageTimeSpentSeconds !== null &&
+    report?.overview.averageTimeSpentSeconds !== undefined
+      ? `${Math.round(report.overview.averageTimeSpentSeconds)}s`
+      : "—";
+  const utmTrackedCount =
+    report?.attribution.trackedResponses ??
+    responses.filter(
+      (r) =>
+        Boolean(r.attribution?.firstTouch?.utmSource || r.attribution?.firstTouch?.utmCampaign),
+    ).length;
 
   return (
     <div className="s-list-region">
@@ -204,52 +265,235 @@ export function InsightsView({
         onSelectSurveyId={onSelectSurveyId}
       />
 
-      <div className="s-kpi-strip">
+      <div className="s-kpi-strip s-kpi-strip--6">
         <div className="s-kpi-cell">
           <span className="s-kpi-label">{t.insights.kpiTotal}</span>
-          <span className="s-kpi-value">{stats?.responses.total ?? responses.length}</span>
+          <span className="s-kpi-value">{totalCount}</span>
         </div>
         <div className="s-kpi-cell">
-          <span className="s-kpi-label">{t.insights.kpiCompleted}</span>
-          <span className="s-kpi-value">
-            {stats?.responses.completed ??
-              responses.filter((r) => r.status === "completed").length}
-          </span>
+          <span className="s-kpi-label">{t.insights.kpiCompletionRate}</span>
+          <span className="s-kpi-value">{completionPct}</span>
         </div>
         <div className="s-kpi-cell">
-          <span className="s-kpi-label">{t.insights.kpiPartial}</span>
-          <span className="s-kpi-value">
-            {stats?.responses.partial ??
-              responses.filter((r) => r.status === "partial").length}
-          </span>
+          <span className="s-kpi-label">{t.insights.kpiNps}</span>
+          <span className="s-kpi-value">{npsLabel}</span>
         </div>
         <div className="s-kpi-cell">
-          <span className="s-kpi-label">{t.insights.kpiInvitesResponded}</span>
-          <span className="s-kpi-value">{stats?.invitations.responded ?? 0}</span>
+          <span className="s-kpi-label">{t.insights.kpiAvgRating}</span>
+          <span className="s-kpi-value">{avgRatingLabel}</span>
+        </div>
+        <div className="s-kpi-cell">
+          <span className="s-kpi-label">{t.insights.kpiAvgTime}</span>
+          <span className="s-kpi-value">{avgTimeLabel}</span>
+        </div>
+        <div className="s-kpi-cell">
+          <span className="s-kpi-label">{t.insights.kpiUtmTracked}</span>
+          <span className="s-kpi-value">{`${utmTrackedCount}/${totalCount}`}</span>
         </div>
       </div>
 
-      <div className="sv-panel-box">
-        <h4>
-          {t.insights.distHeading}
-          {selectedSurvey?.blocks[0] ? ` — ${selectedSurvey.blocks[0].label}` : ""}
-        </h4>
-        {dist.length === 0 ? (
-          <p className="sv-note-muted">{t.insights.distEmpty}</p>
-        ) : (
-          <div className="sv-dist-list">
-            {dist.map((bucket) => (
-              <div key={bucket.label} className="sv-dist-row">
-                <span className="sv-dist-label">{bucket.label}</span>
-                <div className="sv-dist-track">
-                  <div className="sv-dist-fill" style={{ width: `${bucket.pct}%` }} />
+      {report && report.questions.length > 0 ? (
+        <div className="sv-panel-box">
+          <h4>{t.insights.allQuestionsHeading}</h4>
+          <div className="sv-question-breakdown">
+            {report.questions.map((q) => {
+              return (
+                <div key={q.blockId} className="sv-question-card">
+                  <div className="sv-row-between">
+                    <span className="sv-block-label">{q.label}</span>
+                    <div className="sv-chips-wrap">
+                      <span className="sv-code-chip">{q.type}</span>
+                      <span className="sv-mono-muted">
+                        {q.answered} {t.insights.answeredLabel}
+                      </span>
+                      {q.average !== null && q.average !== undefined && (
+                        <StatusPill tone="info" label={`${t.insights.colAvgRating}: ${q.average.toFixed(1)}`} />
+                      )}
+                      {q.npsScore !== null && q.npsScore !== undefined && (
+                        <StatusPill
+                          tone={q.npsScore >= 0 ? "ok" : "warn"}
+                          label={`NPS: ${q.npsScore} (${t.insights.npsPromoters} ${q.promoters ?? 0} · ${t.insights.npsPassives} ${q.passives ?? 0} · ${t.insights.npsDetractors} ${q.detractors ?? 0})`}
+                        />
+                      )}
+                    </div>
+                  </div>
+                  {q.distribution && q.distribution.length > 0 && (
+                    <div className="sv-dist-list">
+                      {q.distribution.map((bucket) => {
+                        const pct = Math.round(bucket.percentage);
+                        return (
+                          <div key={bucket.value} className="sv-dist-row">
+                            <span className="sv-dist-label">{bucket.label || bucket.value}</span>
+                            <div className="sv-dist-track">
+                              <div className="sv-dist-fill" style={{ width: `${pct}%` }} />
+                            </div>
+                            <span className="sv-mono-muted">
+                              {bucket.count} ({pct}%)
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {q.excerpts && q.excerpts.length > 0 && (
+                    <div className="sv-excerpt-list">
+                      <span className="sv-note-muted">{t.insights.excerptsHeading}</span>
+                      {q.excerpts.slice(0, 4).map((ex) => (
+                        <div key={ex.responseId} className="sv-excerpt-item">
+                          “{ex.text}”
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <span className="sv-mono-muted">
-                  {bucket.count} ({bucket.pct}%)
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
+        </div>
+      ) : (
+        <div className="sv-panel-box">
+          <h4>
+            {t.insights.distHeading}
+            {selectedSurvey?.blocks[0] ? ` — ${selectedSurvey.blocks[0].label}` : ""}
+          </h4>
+          {dist.length === 0 ? (
+            <p className="sv-note-muted">{t.insights.distEmpty}</p>
+          ) : (
+            <div className="sv-dist-list">
+              {dist.map((bucket) => (
+                <div key={bucket.label} className="sv-dist-row">
+                  <span className="sv-dist-label">{bucket.label}</span>
+                  <div className="sv-dist-track">
+                    <div className="sv-dist-fill" style={{ width: `${bucket.pct}%` }} />
+                  </div>
+                  <span className="sv-mono-muted">
+                    {bucket.count} ({bucket.pct}%)
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="sv-panel-box">
+        <h4>{t.insights.attributionHeading}</h4>
+        {!report ||
+        (report.attribution.trackedResponses === 0 &&
+          report.attribution.bySource.length === 0 &&
+          report.attribution.byCampaign.length === 0 &&
+          report.attribution.byReferrerHost.length === 0) ? (
+          <p className="sv-note-muted">{t.insights.attributionEmpty}</p>
+        ) : (
+          <div className="sv-form-stack">
+            {report.attribution.byCampaign.length > 0 && (
+              <div className="sv-attr-table-wrap">
+                <table className="sv-mini-table">
+                  <thead>
+                    <tr>
+                      <th>{t.insights.colCampaign}</th>
+                      <th>{t.insights.colSourceMedium}</th>
+                      <th>{t.surveys.colResponses}</th>
+                      <th>{t.insights.colCompletion}</th>
+                      <th>{t.insights.colNps}</th>
+                      <th>{t.insights.colAvgRating}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.attribution.byCampaign.map((row) => (
+                      <tr key={`${row.key}-${row.source ?? ""}-${row.medium ?? ""}`}>
+                        <td>
+                          <button
+                            type="button"
+                            className="s-row-link"
+                            onClick={() =>
+                              onChangeFilters({
+                                utmSource: !row.source || row.source === "(none)" ? "" : row.source,
+                                utmCampaign: row.key === "(none)" ? "" : row.key,
+                              })
+                            }
+                          >
+                            {row.key}
+                          </button>
+                        </td>
+                        <td className="sv-mono-muted">
+                          {row.source ?? "—"} / {row.medium ?? "—"}
+                        </td>
+                        <td className="sv-mono">{row.responses}</td>
+                        <td className="sv-mono">{Math.round(row.completionRate)}%</td>
+                        <td className="sv-mono">{row.npsScore ?? "—"}</td>
+                        <td className="sv-mono">
+                          {row.averageRating !== null && row.averageRating !== undefined
+                            ? `${row.averageRating.toFixed(1)}★`
+                            : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <div className="sv-attr-strips">
+              {report.attribution.bySource.length > 0 && (
+                <div className="sv-chips-wrap">
+                  <span className="sv-note-muted">{t.insights.bySourceHeading}:</span>
+                  {report.attribution.bySource.map((s) => (
+                    <StatusPill key={s.key} label={`${s.key} (${s.responses})`} />
+                  ))}
+                </div>
+              )}
+              {(report.attribution.byClickPlatform.google > 0 ||
+                report.attribution.byClickPlatform.meta > 0 ||
+                report.attribution.byClickPlatform.tiktok > 0) && (
+                <div className="sv-chips-wrap">
+                  <span className="sv-note-muted">{t.insights.byClickPlatformHeading}:</span>
+                  {Object.entries(report.attribution.byClickPlatform)
+                    .filter(([, count]) => count > 0)
+                    .map(([platform, count]) => (
+                      <StatusPill key={platform} tone="info" label={`${platform} (${count})`} />
+                    ))}
+                </div>
+              )}
+              {report.attribution.byReferrerHost.length > 0 && (
+                <div className="sv-chips-wrap">
+                  <span className="sv-note-muted">{t.insights.byReferrerHeading}:</span>
+                  {report.attribution.byReferrerHost.map((r) => (
+                    <StatusPill key={r.host} label={`${r.host} (${r.responses})`} />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="s-toolbar">
+        <input
+          className="field s-toolbar-search"
+          aria-label={t.insights.filterUtmSourcePlaceholder}
+          placeholder={t.insights.filterUtmSourcePlaceholder}
+          value={utmSourceFilter}
+          onChange={(e) =>
+            onChangeFilters({ utmSource: e.target.value, utmCampaign: utmCampaignFilter })
+          }
+        />
+        <input
+          className="field s-toolbar-search"
+          aria-label={t.insights.filterUtmCampaignPlaceholder}
+          placeholder={t.insights.filterUtmCampaignPlaceholder}
+          value={utmCampaignFilter}
+          onChange={(e) =>
+            onChangeFilters({ utmSource: utmSourceFilter, utmCampaign: e.target.value })
+          }
+        />
+        {(utmSourceFilter || utmCampaignFilter) && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => onChangeFilters({ utmSource: "", utmCampaign: "" })}
+          >
+            {t.insights.clearFilterButton}
+          </Button>
         )}
       </div>
 
@@ -299,6 +543,18 @@ export function InsightsView({
               cell: (row) => <span className="sv-code-chip">{row.channel ?? "direct"}</span>,
             },
             {
+              key: "utm",
+              header: t.insights.colUtm,
+              cell: (row) => {
+                const label =
+                  row.attribution?.firstTouch?.utmCampaign ??
+                  row.attribution?.submissionTouch?.utmCampaign ??
+                  row.attribution?.firstTouch?.utmSource ??
+                  "—";
+                return <span className="sv-code-chip">{label}</span>;
+              },
+            },
+            {
               key: "submitted",
               header: t.insights.colSubmitted,
               cell: (row) => <span className="sv-mono-muted">{row.submittedAt || "—"}</span>,
@@ -320,15 +576,28 @@ export function InvitationsView({
   selectedSurvey,
   invitations,
   latestToken,
+  latestInviteUrl,
   onSelectSurveyId,
 }: {
   surveys: SurveySummary[];
   selectedSurvey: SurveySummary | null;
   invitations: SurveyInvitationItem[];
   latestToken: string | null;
+  latestInviteUrl: string | null;
   onSelectSurveyId: (id: string) => void;
 }) {
   const { t } = useLocale();
+  const [copiedInvite, setCopiedInvite] = useState(false);
+
+  const handleCopyInviteUrl = () => {
+    if (!latestInviteUrl) return;
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(latestInviteUrl);
+    }
+    setCopiedInvite(true);
+    setTimeout(() => setCopiedInvite(false), 1500);
+  };
+
   return (
     <div className="s-list-region">
       <SurveySelector
@@ -342,11 +611,26 @@ export function InvitationsView({
         <p className="sv-note-muted">{t.invitations.noticeBody}</p>
       </Notice>
 
-      {latestToken && (
+      {(latestInviteUrl || latestToken) && (
         <Notice>
-          <span>
-            {t.invitations.latestTokenBanner} <code className="sv-code-chip">{latestToken}</code>
-          </span>
+          <div className="sv-form-stack">
+            {latestInviteUrl && (
+              <div className="sv-link-row">
+                <span>{t.invitations.latestInviteUrlBanner}</span>
+                <div className="sv-chips-wrap">
+                  <code className="sv-code-chip sv-code-block">{latestInviteUrl}</code>
+                  <Button variant="secondary" size="sm" onClick={handleCopyInviteUrl}>
+                    {copiedInvite ? t.invitations.copiedInviteUrl : t.invitations.copyInviteUrlButton}
+                  </Button>
+                </div>
+              </div>
+            )}
+            {latestToken && (
+              <span>
+                {t.invitations.latestTokenBanner} <code className="sv-code-chip">{latestToken}</code>
+              </span>
+            )}
+          </div>
         </Notice>
       )}
 
@@ -398,6 +682,7 @@ export function AutomationsView({
   surveys,
   selectedSurvey,
   workflows,
+  workflowRuns,
   canWrite,
   busy,
   onSelectSurveyId,
@@ -406,6 +691,7 @@ export function AutomationsView({
   surveys: SurveySummary[];
   selectedSurvey: SurveySummary | null;
   workflows: SurveyWorkflowItem[];
+  workflowRuns: SurveyWorkflowRunItem[];
   canWrite: boolean;
   busy: boolean;
   onSelectSurveyId: (id: string) => void;
@@ -470,6 +756,62 @@ export function AutomationsView({
           ))}
         </div>
       )}
+
+      <div className="sv-panel-box">
+        <h4>{t.automations.runsHeading}</h4>
+        {workflowRuns.length === 0 ? (
+          <p className="sv-note-muted">{t.automations.runsEmpty}</p>
+        ) : (
+          <DataTable<SurveyWorkflowRunItem>
+            label={t.automations.runsHeading}
+            rows={workflowRuns}
+            rowKey={(row) => row.id}
+            columns={[
+              {
+                key: "workflow",
+                header: t.automations.colWorkflow,
+                cell: (row) => (
+                  <span style={{ fontWeight: 500 }}>
+                    {row.workflowName ?? row.workflowId}
+                  </span>
+                ),
+              },
+              {
+                key: "status",
+                header: t.automations.colRunStatus,
+                cell: (row) => (
+                  <StatusPill
+                    tone={
+                      row.status === "sent" || row.status === "completed"
+                        ? "ok"
+                        : row.status === "failed"
+                          ? "fail"
+                          : "info"
+                    }
+                    label={row.status}
+                  />
+                ),
+              },
+              {
+                key: "triggered",
+                header: t.automations.colTriggeredAt,
+                cell: (row) => (
+                  <span className="sv-mono-muted">{row.startedAt ?? row.createdAt ?? "—"}</span>
+                ),
+              },
+              {
+                key: "note",
+                header: t.automations.colRunNote,
+                cell: (row) => (
+                  <span className="sv-note-muted">
+                    {row.errorMessage ?? row.responseId ?? "—"}
+                  </span>
+                ),
+              },
+            ]}
+          />
+        )}
+      </div>
     </div>
   );
 }

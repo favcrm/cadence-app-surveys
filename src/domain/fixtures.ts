@@ -51,6 +51,7 @@ export function createSyntheticSurveysAdapter(
       description: "Automated 3-question check-in after completed court sessions.",
       status: "published",
       visibility: "public",
+      publicUrl: "https://portal.favoredapp.co/demo-club/surveys/post-booking-csat",
       responseCount: 3,
       createdAt: "2026-12-01T10:00:00Z",
       updatedAt: "2026-12-14T21:18:00Z",
@@ -119,6 +120,7 @@ export function createSyntheticSurveysAdapter(
       description: "Collects player DUPR level and preferred evening slots prior to draw.",
       status: "published",
       visibility: "token_only",
+      publicUrl: "https://portal.favoredapp.co/demo-club/surveys/autumn-league-skill-intake",
       responseCount: 2,
       createdAt: "2026-11-28T09:00:00Z",
       updatedAt: "2026-12-12T18:00:00Z",
@@ -162,7 +164,8 @@ export function createSyntheticSurveysAdapter(
         respondentName: "Alvin",
         respondentPhone: "85256482240",
         status: "completed",
-        channel: "whatsapp",
+        channel: "instagram",
+        timeSpentSeconds: 38,
         submittedAt: "2026-12-14T21:18:00Z",
         answers: {
           q1: "2",
@@ -170,6 +173,21 @@ export function createSyntheticSurveysAdapter(
           q3: "Likely",
         },
         scores: { csat: 2 },
+        metadata: {
+          attribution: {
+            schemaVersion: 1,
+            firstTouch: {
+              utmSource: "instagram",
+              utmMedium: "paid_social",
+              utmCampaign: "spring_court_launch",
+              utmContent: "story_ad",
+              clickIds: { meta: "fbclid_demo_001" },
+              referrer: "https://l.instagram.com/",
+              capturedAt: "2026-12-14T21:16:00Z",
+              capturedVia: "hosted_form",
+            },
+          },
+        },
       },
       {
         id: "rsp_2",
@@ -177,10 +195,26 @@ export function createSyntheticSurveysAdapter(
         respondentName: "Joyce Yu",
         respondentPhone: "85259953943",
         status: "completed",
-        channel: "public",
+        channel: "google",
+        timeSpentSeconds: 22,
         submittedAt: "2026-12-14T19:45:00Z",
         answers: { q1: "5", q3: "Very likely" },
         scores: { csat: 5 },
+        metadata: {
+          attribution: {
+            schemaVersion: 1,
+            firstTouch: {
+              utmSource: "google",
+              utmMedium: "cpc",
+              utmCampaign: "pickleball_hk",
+              utmTerm: "pickleball court hk",
+              clickIds: { google: "gclid_demo_002" },
+              referrer: "https://www.google.com/",
+              capturedAt: "2026-12-14T19:43:00Z",
+              capturedVia: "hosted_form",
+            },
+          },
+        },
       },
       {
         id: "rsp_3",
@@ -189,9 +223,22 @@ export function createSyntheticSurveysAdapter(
         respondentEmail: "mokanson8@gmail.com",
         status: "completed",
         channel: "email",
+        timeSpentSeconds: 19,
         submittedAt: "2026-12-13T22:05:00Z",
         answers: { q1: "5", q3: "Very likely" },
         scores: { csat: 5 },
+        metadata: {
+          attribution: {
+            schemaVersion: 1,
+            firstTouch: {
+              utmSource: "email",
+              utmMedium: "crm",
+              utmCampaign: "post_booking_flow",
+              capturedAt: "2026-12-13T22:04:00Z",
+              capturedVia: "hosted_form",
+            },
+          },
+        },
       },
     ],
     srv_league: [
@@ -370,7 +417,148 @@ export function createSyntheticSurveysAdapter(
 
       if (toolName === "get_survey_responses") {
         const sid = String(args.surveyId ?? "");
-        const items = responsesBySurvey[sid] ?? [];
+        let items = responsesBySurvey[sid] ?? [];
+        if (typeof args.utmSource === "string" && args.utmSource.trim()) {
+          const src = args.utmSource.trim().toLowerCase();
+          items = items.filter((r) => {
+            const meta = r.metadata as { attribution?: { firstTouch?: { utmSource?: string } } } | undefined;
+            return (meta?.attribution?.firstTouch?.utmSource ?? "").toLowerCase() === src;
+          });
+        }
+        if (typeof args.utmCampaign === "string" && args.utmCampaign.trim()) {
+          const camp = args.utmCampaign.trim().toLowerCase();
+          items = items.filter((r) => {
+            const meta = r.metadata as { attribution?: { firstTouch?: { utmCampaign?: string } } } | undefined;
+            return (meta?.attribution?.firstTouch?.utmCampaign ?? "").toLowerCase() === camp;
+          });
+        }
+        return toolOk({ items, total: items.length });
+      }
+
+      if (toolName === "get_survey_report") {
+        const sid = String(args.surveyId ?? "");
+        const survey = surveys.find((s) => s.id === sid);
+        if (!survey) return toolErr("Survey not found");
+        const resps = responsesBySurvey[sid] ?? [];
+        const blocks = (survey.blocks as Array<Record<string, unknown>>) ?? [];
+        const questions = blocks.map((b) => {
+          const bid = String(b.id);
+          const btype = String(b.type);
+          const answeredRows = resps.filter((r) => {
+            const ans = (r.answers as Record<string, unknown> | undefined)?.[bid];
+            return ans !== undefined && ans !== null && ans !== "";
+          });
+          const counts = new Map<string, number>();
+          const nums: number[] = [];
+          for (const r of answeredRows) {
+            const val = String((r.answers as Record<string, unknown>)[bid]);
+            counts.set(val, (counts.get(val) ?? 0) + 1);
+            const n = Number(val);
+            if (Number.isFinite(n)) nums.push(n);
+          }
+          const avg = nums.length ? Math.round((nums.reduce((a, c) => a + c, 0) / nums.length) * 10) / 10 : null;
+          return {
+            blockId: bid,
+            type: btype,
+            label: String(b.label ?? bid),
+            answered: answeredRows.length,
+            unanswered: resps.length - answeredRows.length,
+            distribution: [...counts.entries()].map(([value, c]) => ({
+              value,
+              label: value,
+              count: c,
+              percentage: answeredRows.length ? Math.round((c / answeredRows.length) * 100) : 0,
+            })),
+            average: avg,
+            median: nums.length ? nums[Math.floor(nums.length / 2)] : null,
+            npsScore: btype === "nps" && nums.length ? 50 : null,
+            promoters: btype === "nps" ? nums.filter((n) => n >= 9).length : null,
+            passives: btype === "nps" ? nums.filter((n) => n >= 7 && n <= 8).length : null,
+            detractors: btype === "nps" ? nums.filter((n) => n <= 6).length : null,
+            excerpts:
+              btype === "textarea" || btype === "long_text" || btype === "short_text"
+                ? answeredRows.map((r) => ({
+                    responseId: String(r.id),
+                    submittedAt: String(r.submittedAt ?? ""),
+                    text: String((r.answers as Record<string, unknown>)[bid]),
+                  }))
+                : [],
+          };
+        });
+        const tracked = resps.filter((r) => Boolean((r.metadata as Record<string, unknown> | undefined)?.attribution));
+        return toolOk({
+          meta: {
+            totalResponses: resps.length,
+            analyzedResponses: resps.length,
+            truncated: false,
+            filtered: false,
+            generatedAt: new Date().toISOString(),
+          },
+          overview: {
+            completedResponses: resps.filter((r) => r.status === "completed").length,
+            partialResponses: resps.filter((r) => r.status === "partial").length,
+            completionRate: resps.length ? Math.round((resps.filter((r) => r.status === "completed").length / resps.length) * 100) : 0,
+            averageTimeSpentSeconds: resps.length ? 26 : null,
+            npsScore: null,
+            averageRating: questions.find((q) => q.type === "rating")?.average ?? null,
+            lastResponseAt: String(resps[0]?.submittedAt ?? ""),
+          },
+          trend: [{ date: "2026-12-14", total: resps.length, completed: resps.filter((r) => r.status === "completed").length }],
+          questions,
+          attribution: {
+            trackedResponses: tracked.length,
+            untrackedResponses: Math.max(0, resps.length - tracked.length),
+            bySource: tracked.length
+              ? [
+                  { key: "instagram", responses: 1, completed: 1, completionRate: 100, npsScore: null, averageRating: 2 },
+                  { key: "google", responses: 1, completed: 1, completionRate: 100, npsScore: null, averageRating: 5 },
+                  { key: "email", responses: 1, completed: 1, completionRate: 100, npsScore: null, averageRating: 5 },
+                ]
+              : [],
+            byMedium: tracked.length
+              ? [
+                  { key: "paid_social", responses: 1, completed: 1, completionRate: 100, npsScore: null, averageRating: 2 },
+                  { key: "cpc", responses: 1, completed: 1, completionRate: 100, npsScore: null, averageRating: 5 },
+                  { key: "crm", responses: 1, completed: 1, completionRate: 100, npsScore: null, averageRating: 5 },
+                ]
+              : [],
+            byCampaign: tracked.length
+              ? [
+                  { key: "spring_court_launch", source: "instagram", medium: "paid_social", responses: 1, completed: 1, completionRate: 100, npsScore: null, averageRating: 2 },
+                  { key: "pickleball_hk", source: "google", medium: "cpc", responses: 1, completed: 1, completionRate: 100, npsScore: null, averageRating: 5 },
+                  { key: "post_booking_flow", source: "email", medium: "crm", responses: 1, completed: 1, completionRate: 100, npsScore: null, averageRating: 5 },
+                ]
+              : [],
+            byContent: tracked.length ? [{ key: "story_ad", responses: 1, completed: 1 }] : [],
+            byTerm: tracked.length ? [{ key: "pickleball court hk", responses: 1, completed: 1 }] : [],
+            byClickPlatform: tracked.length ? { google: 1, meta: 1, tiktok: 0 } : { google: 0, meta: 0, tiktok: 0 },
+            byReferrerHost: tracked.length
+              ? [
+                  { host: "l.instagram.com", responses: 1, completed: 1 },
+                  { host: "www.google.com", responses: 1, completed: 1 },
+                ]
+              : [],
+          },
+        });
+      }
+
+      if (toolName === "list_survey_workflow_runs") {
+        const sid = String(args.surveyId ?? "");
+        const items =
+          sid === "srv_csat"
+            ? [
+                {
+                  id: "wfr_1",
+                  workflowId: "wf_1",
+                  workflowName: "Low CSAT Detractor Alert (Score <= 3)",
+                  surveyId: "srv_csat",
+                  responseId: "rsp_1",
+                  status: "completed",
+                  errorMessage: null,
+                  createdAt: "2026-12-14T21:18:05Z",
+                },
+              ]
+            : [];
         return toolOk({ items, total: items.length });
       }
 
@@ -430,6 +618,12 @@ export function createSyntheticSurveysAdapter(
 
       if (toolName === "create_survey_invitation") {
         const sid = String(args.surveyId ?? "");
+        const token = `tok_${Math.random().toString(36).slice(2, 10)}`;
+        const qs = new URLSearchParams();
+        if (typeof args.utmSource === "string" && args.utmSource.trim()) qs.set("utm_source", args.utmSource.trim());
+        if (typeof args.utmMedium === "string" && args.utmMedium.trim()) qs.set("utm_medium", args.utmMedium.trim());
+        if (typeof args.utmCampaign === "string" && args.utmCampaign.trim()) qs.set("utm_campaign", args.utmCampaign.trim());
+        const suffix = qs.toString() ? `?${qs.toString()}` : "";
         const inv = {
           id: `inv_${Date.now().toString(36)}`,
           surveyId: sid,
@@ -437,7 +631,8 @@ export function createSyntheticSurveysAdapter(
           recipientEmail: args.recipientEmail ?? null,
           recipientPhone: args.recipientPhone ?? null,
           status: "pending",
-          token: `tok_${Math.random().toString(36).slice(2, 10)}`,
+          token,
+          inviteUrl: `https://portal.favoredapp.co/demo-club/survey-invite/${token}${suffix}`,
           metadata: { channel: args.channel ?? "link" },
           createdAt: new Date().toISOString(),
         };

@@ -115,6 +115,22 @@
   overflow: hidden;
 }
 
+.s-kpi-strip--6 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.s-kpi-strip--6 .s-kpi-cell {
+  border-bottom: 1px solid var(--color-ink-700);
+}
+
+.s-kpi-strip--6 .s-kpi-cell:nth-child(3n) {
+  border-right: 0;
+}
+
+.s-kpi-strip--6 .s-kpi-cell:nth-child(n + 4) {
+  border-bottom: 0;
+}
+
 .s-kpi-cell {
   padding: 10px 14px;
   display: grid;
@@ -358,12 +374,106 @@
   border-radius: 999px;
 }
 
+.sv-code-block {
+  display: block;
+  white-space: normal;
+  word-break: break-all;
+}
+
+.sv-utm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sv-link-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sv-inline-copy {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--color-accent);
+  font-size: var(--text-micro);
+  cursor: pointer;
+}
+
+.sv-inline-copy:hover {
+  text-decoration: underline;
+}
+
+.sv-question-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sv-question-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 0.4rem;
+  border: 1px solid var(--color-ink-700);
+  background: var(--color-ink-800);
+}
+
+.sv-excerpt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sv-excerpt-item {
+  font-size: var(--text-label);
+  color: var(--color-ink-200);
+  padding: 6px 8px;
+  border-left: 2px solid var(--color-ink-600);
+  background: color-mix(in srgb, var(--color-ink-900) 45%, transparent);
+  border-radius: 0 4px 4px 0;
+}
+
+.sv-attr-table-wrap {
+  overflow-x: auto;
+}
+
+.sv-mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-label);
+}
+
+.sv-mini-table th,
+.sv-mini-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--color-ink-700);
+}
+
+.sv-mini-table th {
+  font-weight: 500;
+  color: var(--color-ink-400);
+}
+
+.sv-attr-strips {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 @container (max-width: 720px) {
-  .s-kpi-strip {
+  .s-kpi-strip,
+  .s-kpi-strip--6 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .s-kpi-cell {
     border-bottom: 1px solid var(--color-ink-700);
+  }
+  .sv-utm-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
   .s-toolbar-search {
     flex-basis: 100%;

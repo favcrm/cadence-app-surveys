@@ -70,6 +70,16 @@ export interface LocaleDictionary {
     readonly archiveSurveyButton: string;
     readonly copySlugButton: string;
     readonly copiedSlug: string;
+    readonly copyLinkButton: string;
+    readonly copiedLink: string;
+    readonly openLinkButton: string;
+    readonly shareUtmHeading: string;
+    readonly publicUrlLabel: string;
+    readonly utmSourceLabel: string;
+    readonly utmMediumLabel: string;
+    readonly utmCampaignLabel: string;
+    readonly utmContentLabel: string;
+    readonly trackedLinkLabel: string;
     readonly boundaryTitle: string;
     readonly boundaryBody: string;
   };
@@ -79,12 +89,43 @@ export interface LocaleDictionary {
     readonly kpiCompleted: string;
     readonly kpiPartial: string;
     readonly kpiInvitesResponded: string;
+    readonly kpiCompletionRate: string;
+    readonly kpiNps: string;
+    readonly kpiAvgRating: string;
+    readonly kpiAvgTime: string;
+    readonly kpiUtmTracked: string;
     readonly distHeading: string;
     readonly distEmpty: string;
+    readonly allQuestionsHeading: string;
+    readonly answeredLabel: string;
+    readonly excerptsHeading: string;
+    readonly npsPromoters: string;
+    readonly npsPassives: string;
+    readonly npsDetractors: string;
+    readonly attributionHeading: string;
+    readonly attributionEmpty: string;
+    readonly byCampaignHeading: string;
+    readonly bySourceHeading: string;
+    readonly byClickPlatformHeading: string;
+    readonly byReferrerHeading: string;
+    readonly colCampaign: string;
+    readonly colSourceMedium: string;
+    readonly colCompletion: string;
+    readonly colNps: string;
+    readonly colAvgRating: string;
+    readonly filterUtmSourcePlaceholder: string;
+    readonly filterUtmCampaignPlaceholder: string;
+    readonly clearFilterButton: string;
+    readonly attributionDrawerHeading: string;
+    readonly firstTouchLabel: string;
+    readonly submissionTouchLabel: string;
+    readonly clickIdsLabel: string;
+    readonly referrerLabel: string;
     readonly responsesHeading: string;
     readonly colRespondent: string;
     readonly colStatus: string;
     readonly colChannel: string;
+    readonly colUtm: string;
     readonly colSubmitted: string;
     readonly colPreview: string;
     readonly empty: string;
@@ -111,6 +152,9 @@ export interface LocaleDictionary {
     readonly statusExpired: string;
     readonly statusRevoked: string;
     readonly latestTokenBanner: string;
+    readonly latestInviteUrlBanner: string;
+    readonly copyInviteUrlButton: string;
+    readonly copiedInviteUrl: string;
   };
   readonly automations: {
     readonly addButton: string;
@@ -124,6 +168,12 @@ export interface LocaleDictionary {
     readonly statusActive: string;
     readonly statusDraft: string;
     readonly statusDisabled: string;
+    readonly runsHeading: string;
+    readonly runsEmpty: string;
+    readonly colWorkflow: string;
+    readonly colRunStatus: string;
+    readonly colTriggeredAt: string;
+    readonly colRunNote: string;
   };
   readonly modals: {
     readonly createSurveyTitle: string;
@@ -138,6 +188,9 @@ export interface LocaleDictionary {
     readonly recipientEmailLabel: string;
     readonly recipientPhoneLabel: string;
     readonly channelLabel: string;
+    readonly utmSourceLabel: string;
+    readonly utmMediumLabel: string;
+    readonly utmCampaignLabel: string;
     readonly createInviteSave: string;
     readonly createWorkflowTitle: string;
     readonly workflowNameLabel: string;
@@ -242,6 +295,16 @@ export const EN_MESSAGES: LocaleDictionary = {
     archiveSurveyButton: "Archive",
     copySlugButton: "Copy slug",
     copiedSlug: "Survey slug copied",
+    copyLinkButton: "Copy public URL",
+    copiedLink: "Public survey URL copied",
+    openLinkButton: "Open form",
+    shareUtmHeading: "Share & UTM link builder",
+    publicUrlLabel: "Hosted form URL",
+    utmSourceLabel: "utm_source",
+    utmMediumLabel: "utm_medium",
+    utmCampaignLabel: "utm_campaign",
+    utmContentLabel: "utm_content",
+    trackedLinkLabel: "Campaign-tracked URL",
     boundaryTitle: "Provider source of truth",
     boundaryBody:
       "Public forms, submissions, and conditional branching execute in your connected provider. Cadence stages edits cleanly with audit trails.",
@@ -252,12 +315,43 @@ export const EN_MESSAGES: LocaleDictionary = {
     kpiCompleted: "Completed",
     kpiPartial: "Partial",
     kpiInvitesResponded: "Invites responded",
-    distHeading: "First question distribution",
+    kpiCompletionRate: "Completion rate",
+    kpiNps: "NPS score",
+    kpiAvgRating: "Avg rating",
+    kpiAvgTime: "Avg time",
+    kpiUtmTracked: "UTM tracked",
+    distHeading: "Question distribution",
     distEmpty: "No structured distribution available yet.",
+    allQuestionsHeading: "Question-by-question breakdown",
+    answeredLabel: "answered",
+    excerptsHeading: "Recent open-text feedback",
+    npsPromoters: "Promoters",
+    npsPassives: "Passives",
+    npsDetractors: "Detractors",
+    attributionHeading: "UTM attribution & campaign performance",
+    attributionEmpty: "No UTM campaign tags or ad click IDs recorded yet. Share a UTM-tagged link to track channel performance.",
+    byCampaignHeading: "By campaign",
+    bySourceHeading: "By source",
+    byClickPlatformHeading: "Ad click IDs",
+    byReferrerHeading: "Referrer hosts",
+    colCampaign: "Campaign",
+    colSourceMedium: "Source / Medium",
+    colCompletion: "Completion",
+    colNps: "NPS",
+    colAvgRating: "Avg ★",
+    filterUtmSourcePlaceholder: "Filter utm_source…",
+    filterUtmCampaignPlaceholder: "Filter utm_campaign…",
+    clearFilterButton: "Clear",
+    attributionDrawerHeading: "UTM & referrer attribution",
+    firstTouchLabel: "First touch",
+    submissionTouchLabel: "Submission touch",
+    clickIdsLabel: "Click IDs",
+    referrerLabel: "Referrer",
     responsesHeading: "Submitted responses",
     colRespondent: "Respondent",
     colStatus: "Status",
     colChannel: "Channel",
+    colUtm: "UTM Campaign",
     colSubmitted: "Submitted",
     colPreview: "First answer",
     empty: "No responses submitted for this survey yet.",
@@ -286,6 +380,9 @@ export const EN_MESSAGES: LocaleDictionary = {
     statusExpired: "Expired",
     statusRevoked: "Revoked",
     latestTokenBanner: "Latest invitation token generated:",
+    latestInviteUrlBanner: "Ready-to-share tracked invitation URL:",
+    copyInviteUrlButton: "Copy link",
+    copiedInviteUrl: "Copied",
   },
   automations: {
     addButton: "+ Add automation rule",
@@ -299,6 +396,12 @@ export const EN_MESSAGES: LocaleDictionary = {
     statusActive: "Active",
     statusDraft: "Draft",
     statusDisabled: "Disabled",
+    runsHeading: "Recent workflow runs",
+    runsEmpty: "No automation runs triggered for this survey yet.",
+    colWorkflow: "Workflow",
+    colRunStatus: "Status",
+    colTriggeredAt: "Triggered",
+    colRunNote: "Note",
   },
   modals: {
     createSurveyTitle: "Create draft survey",
@@ -313,6 +416,9 @@ export const EN_MESSAGES: LocaleDictionary = {
     recipientEmailLabel: "Recipient email (optional)",
     recipientPhoneLabel: "Recipient phone (optional)",
     channelLabel: "Channel tag",
+    utmSourceLabel: "utm_source (optional)",
+    utmMediumLabel: "utm_medium (optional)",
+    utmCampaignLabel: "utm_campaign (optional)",
     createInviteSave: "Generate invitation",
     createWorkflowTitle: "Add survey automation rule",
     workflowNameLabel: "Rule name",
@@ -414,6 +520,16 @@ export const ZH_TW_MESSAGES: LocaleDictionary = {
     archiveSurveyButton: "封存",
     copySlugButton: "複製代碼",
     copiedSlug: "已複製問卷代碼",
+    copyLinkButton: "複製公開連結",
+    copiedLink: "已複製公開問卷連結",
+    openLinkButton: "開啟問卷表單",
+    shareUtmHeading: "分享連結與 UTM 追蹤產生器",
+    publicUrlLabel: "公開表單網址",
+    utmSourceLabel: "utm_source（來源）",
+    utmMediumLabel: "utm_medium（媒介）",
+    utmCampaignLabel: "utm_campaign（活動）",
+    utmContentLabel: "utm_content（素材）",
+    trackedLinkLabel: "含 UTM 追蹤網址",
     boundaryTitle: "單一來源原則",
     boundaryBody: "公開作答表單與條件跳題均於外部系統執行，Cadence 僅安全呈現與呈遞操作審批。",
   },
@@ -423,12 +539,43 @@ export const ZH_TW_MESSAGES: LocaleDictionary = {
     kpiCompleted: "完整填寫",
     kpiPartial: "未完成",
     kpiInvitesResponded: "邀請已回覆",
+    kpiCompletionRate: "完成率",
+    kpiNps: "NPS 指數",
+    kpiAvgRating: "平均評分",
+    kpiAvgTime: "平均填寫秒數",
+    kpiUtmTracked: "含 UTM 追蹤",
     distHeading: "首題作答分佈",
     distEmpty: "暫無足夠結構化作答分佈。",
+    allQuestionsHeading: "所有題目作答洞察",
+    answeredLabel: "人作答",
+    excerptsHeading: "文字意見摘要",
+    npsPromoters: "推薦者",
+    npsPassives: "中立者",
+    npsDetractors: "貶損者",
+    attributionHeading: "UTM 歸因與推廣成效",
+    attributionEmpty: "暫未錄得 UTM 推廣標籤或廣告點擊 ID；分享含 UTM 參數的問卷連結即可自動統計渠道成效。",
+    byCampaignHeading: "按推廣活動（Campaign）",
+    bySourceHeading: "按流量來源（Source）",
+    byClickPlatformHeading: "廣告平台點擊追蹤",
+    byReferrerHeading: "來源網域（Referrer）",
+    colCampaign: "推廣活動",
+    colSourceMedium: "來源 / 媒介",
+    colCompletion: "完成率",
+    colNps: "NPS",
+    colAvgRating: "平均 ★",
+    filterUtmSourcePlaceholder: "篩選 utm_source…",
+    filterUtmCampaignPlaceholder: "篩選 utm_campaign…",
+    clearFilterButton: "清除",
+    attributionDrawerHeading: "UTM 與來源歸因明細",
+    firstTouchLabel: "首次接觸 (First touch)",
+    submissionTouchLabel: "提交當下 (Submission touch)",
+    clickIdsLabel: "廣告點擊 ID",
+    referrerLabel: "來源網址",
     responsesHeading: "個別回覆紀錄",
     colRespondent: "填寫人",
     colStatus: "狀態",
     colChannel: "來源渠道",
+    colUtm: "UTM 活動",
     colSubmitted: "提交時間",
     colPreview: "首題回覆",
     empty: "此問卷尚未收到回覆。",
@@ -455,6 +602,9 @@ export const ZH_TW_MESSAGES: LocaleDictionary = {
     statusExpired: "已過期",
     statusRevoked: "已撤銷",
     latestTokenBanner: "最新產生的追蹤邀請碼：",
+    latestInviteUrlBanner: "可分享的追蹤邀請網址：",
+    copyInviteUrlButton: "複製連結",
+    copiedInviteUrl: "已複製",
   },
   automations: {
     addButton: "+ 新增自動化規則",
@@ -468,6 +618,12 @@ export const ZH_TW_MESSAGES: LocaleDictionary = {
     statusActive: "啟用中",
     statusDraft: "草稿",
     statusDisabled: "已停用",
+    runsHeading: "近期自動化執行紀錄",
+    runsEmpty: "此問卷暫無自動化執行紀錄。",
+    colWorkflow: "規則名稱",
+    colRunStatus: "狀態",
+    colTriggeredAt: "觸發時間",
+    colRunNote: "備註",
   },
   modals: {
     createSurveyTitle: "建立草稿問卷",
@@ -482,6 +638,9 @@ export const ZH_TW_MESSAGES: LocaleDictionary = {
     recipientEmailLabel: "電郵（選填）",
     recipientPhoneLabel: "電話（選填）",
     channelLabel: "渠道標籤",
+    utmSourceLabel: "utm_source（選填）",
+    utmMediumLabel: "utm_medium（選填）",
+    utmCampaignLabel: "utm_campaign（選填）",
     createInviteSave: "產生邀請碼",
     createWorkflowTitle: "新增問卷自動化規則",
     workflowNameLabel: "規則名稱",

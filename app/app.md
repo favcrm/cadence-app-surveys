@@ -1,7 +1,7 @@
 ---
 app: surveys
 title: Surveys & Forms
-version: '0.1.0'
+version: '0.2.0'
 summary: Design customer research questionnaires, track token-based invitations, configure low-score alerts, and synthesize survey feedback — Powered by FavCRM.
 needs:
   connections: []
@@ -16,16 +16,21 @@ listing:
     name: FavCRM
   about: Surveys & Forms gives your workspace an operational console and research companion for questionnaire design, draft-first review, token-tracked invitations, response analytics, and automated detractor alerts — Powered by FavCRM. When connected over public OAuth 2.1 MCP, Cadence displays live response counts and distribution insights while keeping public forms, invitation tokens, submissions, and alert workflows in FavCRM without duplicating CRM records.
   can:
-    - Browse active, draft, and closed surveys with live response counts and question block previews
+    - Browse active, draft, and closed surveys with live response counts and UTM link builders
     - Create EN and zh-HK questionnaires in draft mode and require owner sign-off before publishing
-    - Generate token-tracked customer invitations linked to FavCRM contacts without unapproved bulk sends
-    - Monitor completion rates, question distributions, and automated low-score alerts on submissions
+    - Generate UTM-tagged customer invitations linked to FavCRM contacts without unapproved sends
+    - Analyze NPS, average ratings, completion rates, workflow runs, and UTM campaign attribution
   screenshots:
     - file: assets/screenshot-surveys.svg
       caption: Surveys console with draft-first review guardrail
     - file: assets/screenshot-insights.svg
       caption: Responses and insights with score breakdown and drill-down
   changes:
+    - version: '0.2.0'
+      notes:
+        - Added Insights analytics report (NPS, average rating, completion rate, all-question breakdowns)
+        - Added UTM link builder, campaign attribution tables (source, click IDs, referrer), and response filters
+        - Added invitation UTM tracking with copyable inviteUrl and workflow execution logs
     - version: '0.1.0'
       notes:
         - Initial Powered by FavCRM release with surveys, responses insights, tracked invitations, and automations

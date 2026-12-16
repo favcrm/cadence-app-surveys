@@ -10,6 +10,7 @@ import {
 import { useState, type FormEvent } from "react";
 import { useUnsavedEdits } from "../../bridge/leave";
 import {
+  buildUtmUrl,
   createFavcrmMcpAdapter,
   summarizeCondition,
   type ConnectionTarget,
@@ -17,6 +18,7 @@ import {
 import type {
   SurveyResponseItem,
   SurveySummary,
+  SurveyUtmParams,
   SurveyVisibilityMode,
 } from "../../domain/types";
 import { useLocale } from "./locale";
@@ -43,6 +45,10 @@ export function SurveyDetailDrawer({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [utmSource, setUtmSource] = useState("instagram");
+  const [utmMedium, setUtmMedium] = useState("paid_social");
+  const [utmCampaign, setUtmCampaign] = useState("");
+  const [utmContent, setUtmContent] = useState("");
 
   const handleStatusChange = async (status: "published" | "closed" | "draft") => {
     if (!canWrite || busy) return;
@@ -75,12 +81,24 @@ export function SurveyDetailDrawer({
     }
   };
 
-  const handleCopySlug = () => {
+  const handleCopyText = (text: string, message: string) => {
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(survey.slug);
+      void navigator.clipboard.writeText(text);
     }
-    setNotice(t.surveyDrawer.copiedSlug);
+    setNotice(message);
   };
+
+  const handleCopySlug = () => {
+    handleCopyText(survey.slug, t.surveyDrawer.copiedSlug);
+  };
+
+  const utmParams: SurveyUtmParams = {
+    utmSource: utmSource.trim() || undefined,
+    utmMedium: utmMedium.trim() || undefined,
+    utmCampaign: utmCampaign.trim() || undefined,
+    utmContent: utmContent.trim() || undefined,
+  };
+  const trackedUrl = survey.publicUrl ? buildUtmUrl(survey.publicUrl, utmParams) : null;
 
   return (
     <DrawerShell
@@ -126,6 +144,94 @@ export function SurveyDetailDrawer({
 
               {err && <ErrorNotice>{err}</ErrorNotice>}
               {notice && <Notice>{notice}</Notice>}
+
+              {survey.publicUrl && (
+                <div className="sv-panel-box">
+                  <h4>{t.surveyDrawer.shareUtmHeading}</h4>
+                  <div className="sv-link-row">
+                    <span className="sv-note-muted">{t.surveyDrawer.publicUrlLabel}</span>
+                    <code className="sv-code-chip sv-code-block">{survey.publicUrl}</code>
+                    <div className="sv-actions">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleCopyText(survey.publicUrl!, t.surveyDrawer.copiedLink)}
+                      >
+                        {t.surveyDrawer.copyLinkButton}
+                      </Button>
+                      <a
+                        className="btn btn-secondary btn-sm"
+                        href={survey.publicUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {t.surveyDrawer.openLinkButton}
+                      </a>
+                    </div>
+                  </div>
+                  <div className="sv-utm-grid">
+                    <Field label={t.surveyDrawer.utmSourceLabel}>
+                      {(c) => (
+                        <input
+                          {...c}
+                          className="field"
+                          placeholder="instagram"
+                          value={utmSource}
+                          onChange={(e) => setUtmSource(e.target.value)}
+                        />
+                      )}
+                    </Field>
+                    <Field label={t.surveyDrawer.utmMediumLabel}>
+                      {(c) => (
+                        <input
+                          {...c}
+                          className="field"
+                          placeholder="paid_social"
+                          value={utmMedium}
+                          onChange={(e) => setUtmMedium(e.target.value)}
+                        />
+                      )}
+                    </Field>
+                    <Field label={t.surveyDrawer.utmCampaignLabel}>
+                      {(c) => (
+                        <input
+                          {...c}
+                          className="field"
+                          placeholder="hk_q4_cx_demo"
+                          value={utmCampaign}
+                          onChange={(e) => setUtmCampaign(e.target.value)}
+                        />
+                      )}
+                    </Field>
+                    <Field label={t.surveyDrawer.utmContentLabel}>
+                      {(c) => (
+                        <input
+                          {...c}
+                          className="field"
+                          placeholder="story_cta"
+                          value={utmContent}
+                          onChange={(e) => setUtmContent(e.target.value)}
+                        />
+                      )}
+                    </Field>
+                  </div>
+                  {trackedUrl && (
+                    <div className="sv-link-row">
+                      <span className="sv-note-muted">{t.surveyDrawer.trackedLinkLabel}</span>
+                      <code className="sv-code-chip sv-code-block">{trackedUrl}</code>
+                      <div className="sv-actions">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => handleCopyText(trackedUrl, t.surveyDrawer.copiedLink)}
+                        >
+                          {t.surveyDrawer.copyLinkButton}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {survey.status === "draft" && (
                 <div className="sv-boundary-callout">
@@ -304,6 +410,73 @@ export function ResponseDetailDrawer({
                   </div>
                 </div>
               )}
+
+              {(response.attribution || response.referrer) && (() => {
+                const clickEntries = Object.entries({
+                  ...(response.attribution?.firstTouch?.clickIds ?? {}),
+                  ...(response.attribution?.submissionTouch?.clickIds ?? {}),
+                }).filter(([, v]) => Boolean(v));
+                return (
+                  <div className="sv-panel-box">
+                    <h4>{t.insights.attributionDrawerHeading}</h4>
+                    <Detail
+                      label={t.insights.attributionDrawerHeading}
+                      items={[
+                        ...(response.attribution?.firstTouch
+                          ? [
+                              {
+                                key: "first-touch",
+                                term: t.insights.firstTouchLabel,
+                                value:
+                                  [
+                                    response.attribution.firstTouch.utmSource,
+                                    response.attribution.firstTouch.utmMedium,
+                                    response.attribution.firstTouch.utmCampaign,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" / ") || "—",
+                              },
+                            ]
+                          : []),
+                        ...(response.attribution?.submissionTouch
+                          ? [
+                              {
+                                key: "sub-touch",
+                                term: t.insights.submissionTouchLabel,
+                                value:
+                                  [
+                                    response.attribution.submissionTouch.utmSource,
+                                    response.attribution.submissionTouch.utmMedium,
+                                    response.attribution.submissionTouch.utmCampaign,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" / ") || "—",
+                              },
+                            ]
+                          : []),
+                        ...(clickEntries.length > 0
+                          ? [
+                              {
+                                key: "click-ids",
+                                term: t.insights.clickIdsLabel,
+                                value: clickEntries.map(([k, v]) => `${k}: ${v}`).join(", "),
+                              },
+                            ]
+                          : []),
+                        ...(response.referrer
+                          ? [
+                              {
+                                key: "referrer",
+                                term: t.insights.referrerLabel,
+                                value: response.referrer,
+                              },
+                            ]
+                          : []),
+                      ]}
+                    />
+                  </div>
+                );
+              })()}
 
               <div className="sv-panel-box">
                 <h4>{t.insights.answersHeading}</h4>
@@ -486,13 +659,16 @@ export function CreateInvitationDrawer({
   connection: ConnectionTarget;
   surveyId: string;
   onClose: () => void;
-  onCreated: (token: string | null) => Promise<void>;
+  onCreated: (created: { token: string | null; inviteUrl?: string | null }) => Promise<void>;
 }) {
   const { t } = useLocale();
   const [recipientName, setRecipientName] = useState("");
   const [recipientEmail, setRecipientEmail] = useState("");
   const [recipientPhone, setRecipientPhone] = useState("");
   const [channel, setChannel] = useState("whatsapp");
+  const [utmSource, setUtmSource] = useState("");
+  const [utmMedium, setUtmMedium] = useState("");
+  const [utmCampaign, setUtmCampaign] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -510,8 +686,11 @@ export function CreateInvitationDrawer({
         recipientEmail: recipientEmail.trim() || undefined,
         recipientPhone: recipientPhone.trim() || undefined,
         channel,
+        utmSource: utmSource.trim() || undefined,
+        utmMedium: utmMedium.trim() || undefined,
+        utmCampaign: utmCampaign.trim() || undefined,
       });
-      await onCreated(inv.token);
+      await onCreated({ token: inv.token, inviteUrl: inv.inviteUrl ?? null });
       onClose();
     } catch (error) {
       setErr(error instanceof Error ? error.message : "Could not create invitation.");
@@ -580,6 +759,41 @@ export function CreateInvitationDrawer({
                       { value: "email", label: "Email" },
                       { value: "link", label: "Tracked Link" },
                     ]}
+                  />
+                )}
+              </Field>
+              <div className="sv-utm-grid">
+                <Field label={t.modals.utmSourceLabel}>
+                  {(c) => (
+                    <input
+                      {...c}
+                      className="field"
+                      placeholder="whatsapp"
+                      value={utmSource}
+                      onChange={(e) => setUtmSource(e.target.value)}
+                    />
+                  )}
+                </Field>
+                <Field label={t.modals.utmMediumLabel}>
+                  {(c) => (
+                    <input
+                      {...c}
+                      className="field"
+                      placeholder="broadcast"
+                      value={utmMedium}
+                      onChange={(e) => setUtmMedium(e.target.value)}
+                    />
+                  )}
+                </Field>
+              </div>
+              <Field label={t.modals.utmCampaignLabel}>
+                {(c) => (
+                  <input
+                    {...c}
+                    className="field"
+                    placeholder="hk_q4_vip_followup"
+                    value={utmCampaign}
+                    onChange={(e) => setUtmCampaign(e.target.value)}
                   />
                 )}
               </Field>
